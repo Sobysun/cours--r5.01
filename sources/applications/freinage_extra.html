@@ -1,0 +1,12 @@
+  <div id="jouer" class="reglages" style="display:none">
+    <label>v0 <input id="iV" type="range" min="20" max="150" step="5" value="90"><span id="vV">90 km/h</span></label>
+    <label>F <input id="iF" type="range" min="2000" max="12000" step="250" value="7500"><span id="vF">7,5 kN</span></label>
+    <label>m <input id="iM" type="range" min="800" max="2500" step="50" value="1250"><span id="vM">1250 kg</span></label>
+    <button id="freiner">▶ Freiner</button>
+  </div>
+  <div id="equation"></div>
+  <div id="retenir"></div>
+  <style>
+    .reglages button#freiner { border-color: #e8c35a; color: #e8c35a; }
+    .reglages span { min-width: 60px; font-variant-numeric: tabular-nums; }
+  </style>

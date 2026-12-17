@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>R5.01 · Théorème de l'énergie cinétique — Le démarrage du moteur</title>
+<!--
+  Gabarit commun des applications « Visualiser » de R5.01 (2D et 3D).
+  Il est rempli par construire_tout.py : titre, sous-titre du bandeau, contrôles
+  propres à l’application (fichier « extra ») et code JavaScript compilé par esbuild.
+  Disposition : le dessin occupe tout l'écran (#vue) ; par-dessus, un bandeau en haut (header, .aide)
+  et, en bas, la pile #bas = légende de l'étape + contrôles propres + barre de navigation.
+  Trois formats d'écran sont traités : ordinateur / tablette, téléphone en portrait (≤ 640 px de large)
+  et téléphone en paysage (≤ 500 px de haut).
+-->
+<style>
+  /* ── Couleurs et polices communes ─────────────────────────────────────────────────────────── */
+  :root { --fond: #0b0c10; --texte: #f3f1ea; --doux: #9aa0aa; --pale: #6e737d; --or: #e8c35a; --bouton: #15171d; --bord: #2c3039;
+          --ui: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --serif: Georgia, "Times New Roman", serif;
+          --marge-bas: max(14px, env(safe-area-inset-bottom)); }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--serif); overflow: hidden;
+               -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button { font-family: var(--ui); }
+
+  /* ── Zone de dessin plein écran ───────────────────────────────────────────────────────────── */
+  #vue { position: fixed; inset: 0; }
+  #vue canvas { display: block; touch-action: none; }
+  .etiquettes { position: absolute; inset: 0; pointer-events: none; }        /* étiquettes HTML posées sur la 3D */
+  .cote { color: var(--texte); font: 600 14px var(--ui); background: rgba(11,12,16,.55); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  .nom { font: 700 15px var(--serif); padding: 1px 7px; border-radius: 5px; background: rgba(11,12,16,.7); }
+  .note { font: 600 13px var(--ui); color: #fff; background: rgba(11,12,16,.78); border: 1px solid rgba(232,195,90,.7); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+  .c-a3 { color: #6fa3ff; } .c-a2b { color: #5fd39a; } .c-ab2 { color: #ffa45e; } .c-b3 { color: #ffd166; }   /* couleurs du cube (a + b)³ */
+
+  /* ── Bandeau du haut ──────────────────────────────────────────────────────────────────────── */
+  header { position: fixed; top: 0; left: 0; right: 0; padding: 12px 18px; display: flex; justify-content: space-between; align-items: baseline;
+           pointer-events: none; font: 14px var(--ui); color: var(--doux); }
+  header b { color: var(--or); font-weight: 600; }
+  .aide { position: fixed; top: 38px; left: 18px; font: 12.5px var(--ui); color: var(--pale); pointer-events: none; }
+
+  /* ── Pile du bas : légende, contrôles propres, navigation ─────────────────────────────────── */
+  #bas { position: fixed; left: 50%; bottom: var(--marge-bas); transform: translateX(-50%); width: min(900px, calc(100vw - 16px));
+         display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #legende { background: rgba(0,0,0,.62); border-radius: 10px; padding: 12px 20px; font-size: clamp(15px, 2.1vw, 22px); line-height: 1.45; text-align: center; box-sizing: border-box; max-width: 100%; }
+  #legende b { color: #fff; }
+  .nav { display: flex; align-items: center; justify-content: center; gap: 10px; font: 14px var(--ui); max-width: 100%; }
+  .nav button { font: inherit; background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .nav button:disabled { opacity: .35; cursor: default; }
+  #points { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .nav .point { width: 12px; height: 12px; border-radius: 50%; background: #3a3f4a; border: none !important; padding: 0 !important; flex: 0 0 auto; }
+  .nav .point.actif { background: var(--or); }
+  body.mode-special #prec, body.mode-special #suiv, body.mode-special #points, body.mode-special #rejouer { visibility: hidden; }
+
+  /* contrôles « À vous de jouer » (curseurs, boutons) */
+  .reglages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; font: 14px var(--ui); background: rgba(0,0,0,.45); border-radius: 10px; padding: 8px 14px; max-width: 100%; box-sizing: border-box; }
+  .reglages label { display: flex; align-items: center; gap: 6px; }
+  .reglages input[type=range] { width: 120px; accent-color: var(--or); }
+  .reglages button { font: inherit; background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  #verif { font: 15px var(--serif); text-align: center; color: #d9d6cc; }
+
+  /* ── Éléments propres à certaines applications ────────────────────────────────────────────── */
+  #message { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; font: 16px var(--ui);
+             color: var(--texte); background: rgba(11,12,16,.92); z-index: 5; cursor: pointer; }
+  #echelle { position: fixed; right: 14px; top: 64px; list-style: none; margin: 0; padding: 8px 10px; background: rgba(0,0,0,.45); border-radius: 10px; font: 13px var(--ui); color: var(--doux); }
+  #echelle li { padding: 3px 4px; cursor: pointer; border-left: 3px solid transparent; }
+  #echelle li span { color: var(--pale); margin-left: 6px; font-size: 12px; }
+  #echelle li.ici { color: #fff; border-left-color: var(--or); }
+  #echelle li.ici span { color: var(--or); }
+  #barre { display: flex; align-items: center; gap: 8px; font: 600 13px var(--ui); color: var(--texte); }   /* barre d'échelle */
+  #barre i { display: block; height: 6px; border: 2px solid var(--texte); border-top: none; }
+  #credits { position: fixed; left: 10px; bottom: 6px; z-index: 3; font: 11px var(--ui); color: #8a8f99; max-width: min(520px, 90vw); }
+  #credits summary { cursor: pointer; }
+  #credits ul { margin: 6px 0 0; padding: 8px 10px 8px 22px; background: rgba(16,18,22,.94); border: 1px solid #333842; border-radius: 6px; line-height: 1.5; color: #c9ccd2; }
+  #credits a { color: #e8b923; }
+
+  /* ── Superpositions des applications pas à pas : sous-titres, équation, « À retenir » ───────
+     (règles de base ; les applications peuvent les préciser dans leur fichier « extra ») */
+  #legende .fil { font: 11.5px 'Segoe UI', system-ui, sans-serif; color: #6e737d; margin-top: 6px; letter-spacing: .05em; }
+  #legende .fil b { color: #e8c35a; }
+  #legende:has(.fil) { cursor: pointer; }
+  #legende.neuf { animation: apparait .45s ease; }
+  @keyframes apparait { from { opacity: .15; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #equation { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); text-align: center; background: rgba(11,12,16,.86); border: 1px solid rgba(232,195,90,.5); border-radius: 12px; padding: 7px 22px 8px; white-space: nowrap; z-index: 2; }
+  #equation .eq { font: 600 23px Georgia, serif; color: #f3f1ea; margin: 2px 0; }
+  #equation .eq.gris { color: #8a8f99; font-size: 19px; }
+  #equation .vive { font-variant-numeric: tabular-nums; }
+  #equation .sous { font: 14px 'Segoe UI', system-ui, sans-serif; color: #b9bcc4; margin-top: 2px; }
+  #retenir { position: fixed; right: 14px; top: 150px; width: 340px; font: 13.5px 'Segoe UI', system-ui, sans-serif; background: rgba(11,12,16,.86); border: 1px solid rgba(232,195,90,.45); border-radius: 10px; padding: 8px 12px; line-height: 1.4; z-index: 2; max-height: calc(100vh - 410px); overflow-y: auto; }
+  #retenir .titre { font-weight: 600; color: #e8c35a; margin-bottom: 4px; }
+  #retenir .rnote { color: #b9bcc4; padding: 3px 0 3px 10px; border-left: 2px solid #2c3039; margin: 3px 0; }
+  #retenir .rnote.neuve { color: #f3f1ea; border-left-color: #e8c35a; }
+  #retenir .rnote b { color: #f3f1ea; }
+
+  /* ── Téléphone en portrait ────────────────────────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    header { padding: 10px 12px; font-size: 13px; }
+    header span:last-child { display: none; }
+    .aide { display: none; }
+    #bas { gap: 7px; }
+    #legende { padding: 9px 12px; font-size: 15px; line-height: 1.4; }
+    .nav { gap: 6px; }
+    .nav button { padding: 8px 11px; }
+    .nav .long { display: none; }                  /* « Précédent », « Suivant », « Rejouer » : flèches seules */
+    #points { gap: 6px; }
+    .nav .point { width: 10px; height: 10px; }
+    body.longue #points { display: none !important; }
+    .reglages { gap: 6px 10px; padding: 6px 10px; font-size: 13px; }
+    .reglages input[type=range] { width: 90px; }
+    .reglages button { padding: 6px 10px; }
+    #verif { font-size: 13px; }
+    #echelle { top: 60px; right: 6px; font-size: 11px; padding: 4px 6px; }
+    #echelle li span { display: none; }
+    .note { font-size: 11px; padding: 1px 5px; }
+    #credits { bottom: auto; top: 34px; left: 12px; }
+  }
+  @media (max-width: 360px) {
+    .nav button { padding: 7px 9px; }
+    #legende { font-size: 14px; }
+  }
+
+  /* ── Téléphone en paysage (peu de hauteur) : tout le bas se tasse ─────────────────────────── */
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { padding: 6px 14px; font-size: 12.5px; }
+    .aide { display: none; }
+    #bas { gap: 5px; bottom: max(6px, env(safe-area-inset-bottom)); width: min(760px, calc(100vw - 16px)); }
+    #legende { padding: 6px 14px; font-size: 14px; line-height: 1.35; }
+    .nav { gap: 8px; font-size: 13px; }
+    .nav button { padding: 5px 11px; }
+    .nav .point { width: 10px; height: 10px; }
+    .reglages { padding: 4px 10px; gap: 4px 12px; font-size: 13px; }
+    .reglages button { padding: 4px 10px; }
+    #verif { font-size: 13px; }
+    #echelle { top: 34px; font-size: 11px; padding: 4px 6px; }
+    #credits { bottom: auto; top: 26px; left: 12px; }
+    body:has(#echelle) #bas { width: min(760px, calc(100vw - 330px)); }   /* l'échelle occupe le bord droit */
+  }
+</style>
+</head>
+<body>
+<div id="vue"></div>
+<header><span><b>R5.01</b> · Équation du mouvement</span><span>IUT d'Angoulême · GMP</span></header>
+<div class="aide">Faites tourner le modèle avec la souris ou un doigt · molette ou pincement pour zoomer</div>
+<div id="bas">
+  <div id="legende"></div>
+  <div id="jouer" class="reglages" style="display:none">
+    <label>charge m <input id="iM" type="range" min="0" max="420" step="10" value="200"><span id="vM">200 kg</span></label>
+    <label>C0 <input id="iC" type="range" min="20" max="80" step="1" value="40"><span id="vC">40 N·m</span></label>
+  </div>
+  <div id="equation"></div>
+  <div id="retenir"></div>
+  <style>
+    .reglages span { min-width: 58px; font-variant-numeric: tabular-nums; }
+  </style>
+
+  <style>
+    /* Superpositions sur petits écrans. Placées APRÈS les contrôles propres de l'application, comme
+       avant le regroupement : elles l'emportent sur les réglages de base que l'application précise. */
+    @media (max-aspect-ratio: 1/1) {
+        #equation { top: 64px; padding: 4px 10px; max-width: 94vw; white-space: normal; } #equation .eq { font-size: 15px; } #equation .eq.gris { font-size: 13px; } #equation .sous { font-size: 11.5px; }
+        #retenir { top: 30px; right: 8px; width: auto; max-width: 70vw; font-size: 12.5px; padding: 4px 9px; cursor: pointer; max-height: 60vh; }
+        #retenir .rnote { display: none; } #retenir.ouvert .rnote { display: block; } #retenir .titre { margin: 0; } #retenir .titre::after { content: ' ▾'; }
+        body:has(#retenir) .reglages input[type=range] { width: 70px; }
+    }
+    body.compact .aide { display: none; }
+    body.compact #retenir { top: 34px !important; right: 8px; left: auto !important; width: auto; max-width: min(420px, 60vw); max-height: 70vh !important; font-size: 13px; padding: 4px 10px; cursor: pointer; z-index: 3; }
+    body.compact #retenir .rnote { display: none; } body.compact #retenir.ouvert .rnote { display: block; } body.compact #retenir .titre { margin: 0; } body.compact #retenir .titre::after { content: ' ▾'; } body.compact #retenir.ouvert .titre::after { content: ' ▴'; } body.compact #retenir.ouvert { background: rgba(11,12,16,.97); box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+    body:has(#retenir) header span:last-child { display: none; }    /* « À retenir » occupe le coin haut droit */
+    body:has(#equation:not(:empty)) .aide { display: none; }       /* l'équation prend la place de l'aide */
+    @media (max-aspect-ratio: 1/1) { #credits { bottom: auto; top: 34px; left: 12px; } }   /* tablette en portrait : crédits en haut */
+    @media (max-aspect-ratio: 1/1) and (min-width: 641px) { #credits { top: 62px; } }   /* sous la ligne d'aide, visible sur tablette */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #equation { top: 30px; padding: 3px 12px; max-width: calc(100vw - 330px); white-space: normal; }   /* laisse la place de « À retenir » */ #equation .eq { font-size: 17px; margin: 1px 0; } #equation .eq.gris { font-size: 14px; } #equation .sous { font-size: 12px; }
+    }
+  </style>
+  <div class="nav">
+    <button id="prec" aria-label="Étape précédente">◀<span class="long"> Précédent</span></button>
+    <span id="points"></span>
+    <button id="suiv" aria-label="Étape suivante"><span class="long">Suivant </span>▶</button>
+    <button id="rejouer" aria-label="Recommencer">↺<span class="long"> Rejouer</span></button>
+  </div>
+</div>
+<script>
+// Toucher dans l'application : on le signale à la page qui la contient (menu Visualiser), qui le
+// transmet au tableau de bord. Le toucher « active » aussi les pages parentes : le tableau peut alors
+// remettre le plein écran que le bouton retour d'Android a fait quitter.
+if (window.parent !== window) addEventListener('pointerup', () => { try { parent.postMessage({ r103: 'toucher' }, '*'); } catch (e) {} }, true);
+</script>
+<script>(()=>{var d=(e,t=0)=>{let s=Math.abs(e)<.5*10**-t?0:e;return(t?s.toFixed(t):String(Math.round(s))).replace(".",",").replace(/^-/,"\u2212")},pe=e=>e<=0?0:e>=1?1:e*e*(3-2*e),G=(e,t,s)=>pe((e-t)/(s-t)),C="#e8c35a",K="#f3f1ea",v="#8a8f99",Z="#4d9bff",W="#5fd38d",O="#ff4a3c",z="#b18cff";var u=e=>document.getElementById(e),c={ctx:null,W:0,H:0,DPR:1},I=u("vue"),$=document.createElement("canvas");I.appendChild($);c.ctx=$.getContext("2d");function ee(){c.DPR=Math.min(2,devicePixelRatio||1),c.W=I.clientWidth,c.H=I.clientHeight,$.width=c.W*c.DPR,$.height=c.H*c.DPR,$.style.width=c.W+"px",$.style.height=c.H+"px"}addEventListener("resize",ee);"ResizeObserver"in window&&new ResizeObserver(ee).observe(I);ee();var h={etape:0,t0:performance.now()};function re(){return(performance.now()-h.t0)/1e3}var g=null,N=-1,H=u("legende");function le(){if(!g)return;let e=re(),t=0;if(g.forEach(([o],n)=>{o<=e&&(t=n)}),t===N)return;N=t;let s=g.length>1?`<div class="fil">${g.map((o,n)=>n===t?"<b>\u25CF</b>":"\u25CF").join(" ")}${t<g.length-1?" &nbsp;\xB7 touchez le texte pour passer \xE0 la suite":""}</div>`:"";H.innerHTML=g[t][1]+s,H.classList.remove("neuf"),H.offsetWidth,H.classList.add("neuf")}H.addEventListener("click",()=>{g&&N<g.length-1&&(h.t0=performance.now()-g[N+1][0]*1e3-50)});var P=u("equation"),A=u("retenir");document.body.append(P,A);function ce(e,t,s=()=>{}){let o=u("legende"),n=u("points");n.innerHTML=e.map((r,l)=>`<button class="point" aria-label="\xC9tape ${l+1}"></button>`).join("");let i=[...n.children];function a(r){h.etape=Math.max(0,Math.min(e.length-1,r)),g=e[h.etape].seq||null,N=-1,g||(o.innerHTML=e[h.etape].txt),i.forEach((l,m)=>l.classList.toggle("actif",m===h.etape)),u("prec").disabled=h.etape===0,u("suiv").disabled=h.etape===e.length-1,h.t0=performance.now(),A.innerHTML='<div class="titre">\u{1F4CC} \xC0 retenir</div>'+t.slice(0,h.etape+1).map((l,m)=>l.map(X=>`<div class="rnote${m===h.etape?" neuve":""}">${X}</div>`).join("")).join(""),u("jouer").style.display=h.etape===e.length-1?"flex":"none",s(h.etape),le()}return u("prec").onclick=()=>a(h.etape-1),u("suiv").onclick=()=>a(h.etape+1),u("rejouer").onclick=()=>a(0),i.forEach((r,l)=>r.onclick=()=>a(l)),A.addEventListener("click",()=>A.classList.toggle("ouvert")),document.querySelector(".aide").textContent="Suivez les \xE9tapes avec les boutons du bas",window.__aller=a,a}function J(e){P.innerHTML!==e&&(P.innerHTML=e)}function ue(){let{W:e,H:t}=c,s=e<t,o=!s&&(e<1100||t<700);document.body.classList.toggle("compact",o);let n=(P.innerHTML?P.getBoundingClientRect().bottom:40)+12,i=u("bas").getBoundingClientRect().top-10,a=s||o?e-8:e-370;return{x:8,y:n,w:a-8,h:Math.max(80,i-n),portrait:s,compact:o}}var de='"Segoe UI", system-ui, sans-serif';function R(e,t,s,o=K,n=14,i="center",a=600,r=de){let l=c.ctx;l.fillStyle=o,l.font=`${a} ${n}px ${r}`,l.textAlign=i,l.textBaseline="middle",l.fillText(e,t,s)}function y(e,t,s,o,n,i=1,a=null){let r=c.ctx;r.strokeStyle=n,r.lineWidth=i,r.setLineDash(a||[]),r.beginPath(),r.moveTo(e,t),r.lineTo(s,o),r.stroke(),r.setLineDash([])}function B(e,t,s,o,n,i=2){let a=Math.hypot(s-e,o-t);if(a<2)return;let r=c.ctx,l=Math.atan2(o-t,s-e),m=Math.min(10,a*.45);y(e,t,s-m*.7*Math.cos(l),o-m*.7*Math.sin(l),n,i),r.fillStyle=n,r.beginPath(),r.moveTo(s,o),r.lineTo(s-m*Math.cos(l-.42),o-m*Math.sin(l-.42)),r.lineTo(s-m*Math.cos(l+.42),o-m*Math.sin(l+.42)),r.fill()}function k(e,t,s,o,n=12,i="center"){let a=c.ctx;a.font=`700 ${n}px ${de}`;let r=a.measureText(e).width+14,l=Math.max(4,Math.min(c.W-r-4,i==="left"?t:i==="right"?t-r:t-r/2));a.fillStyle="rgba(11,12,16,.9)",a.strokeStyle=o,a.lineWidth=1.2,a.beginPath(),a.roundRect(l,s-11,r,22,7),a.fill(),a.stroke(),R(e,l+r/2,s,o,n,"center",700)}function T(e,t,s,o=6){let n=c.ctx;n.beginPath(),n.arc(e,t,Math.max(0,o),0,Math.PI*2),n.fillStyle=s,n.fill(),n.strokeStyle="#0b0c10",n.lineWidth=2,n.stroke()}function te(e,t=10,s="rgba(15,17,22,.6)"){let o=c.ctx;o.fillStyle=s,o.beginPath(),o.roundRect(e.x,e.y,Math.max(0,e.w),Math.max(0,e.h),t),o.fill()}function ne(e,t,s,o,n,{pasX:i=1,pasY:a=1,nomX:r="x",nomY:l="y",marge:m=26,egal:X=!1,graduer:S=!0}={}){let b=(e.w-2*m)/(s-t),Y=(e.h-2*m)/(n-o);X&&(b=Y=Math.min(b,Y));let _=e.x+e.w/2-b*(t+s)/2,Q=e.y+e.h/2+Y*(o+n)/2,f={X:p=>_+b*p,Y:p=>Q-Y*p,sx:b,sy:Y,x1:(e.x+4-_)/b,x2:(e.x+e.w-4-_)/b,y1:(Q-e.y-e.h+4)/Y,y2:(Q-e.y-4)/Y};te(e);let M=c.ctx;if(M.save(),M.beginPath(),M.rect(e.x,e.y,e.w,e.h),M.clip(),S){for(let p=Math.ceil(f.x1/i)*i;p<=f.x2;p+=i)y(f.X(p),e.y,f.X(p),e.y+e.h,"rgba(255,255,255,.06)",1);for(let p=Math.ceil(f.y1/a)*a;p<=f.y2;p+=a)y(e.x,f.Y(p),e.x+e.w,f.Y(p),"rgba(255,255,255,.06)",1)}let j=Math.max(e.y+10,Math.min(e.y+e.h-10,f.Y(0))),D=Math.max(e.x+10,Math.min(e.x+e.w-10,f.X(0)));if(B(e.x+4,j,e.x+e.w-6,j,v,1.3),B(D,e.y+e.h-4,D,e.y+6,v,1.3),S){let p=(x,q)=>Math.abs(x)<1e-9?"":d(x,Math.abs(q-Math.round(q))>1e-9?1:0);for(let x=Math.ceil(f.x1/i)*i;x<=f.x2-i*.3;x+=i){let q=p(x,i);q&&R(q,f.X(x),j+11,v,10.5,"center",500)}for(let x=Math.ceil(f.y1/a)*a;x<=f.y2-a*.3;x+=a){let q=p(x,a);q&&R(q,D-6,f.Y(x),v,10.5,"right",500)}}return R(r,e.x+e.w-10,j-12,v,12,"right",700),R(l,D+8,e.y+14,v,12,"left",700),M.restore(),f}function U(e,t,s,o,n,i=2.6,a=null,r=240){let l=c.ctx;l.strokeStyle=n,l.lineWidth=i,l.setLineDash(a||[]),l.beginPath();let m=!0;for(let X=0;X<=r;X++){let S=s+(o-s)*X/r,b=t(S);if(!isFinite(b)||Math.abs(e.Y(b))>1e5){m=!0;continue}l[m?"moveTo":"lineTo"](e.X(S),e.Y(b)),m=!1}l.stroke(),l.setLineDash([])}function me(e){function t(){le();let{ctx:s,DPR:o,W:n,H:i}=c;n&&i&&(s.setTransform(o,0,0,o,0,0),s.clearRect(0,0,n,i),e(re())),requestAnimationFrame(t)}requestAnimationFrame(t)}var he=9.81,V=.01,w=160,xe=6,be=[["Caract\xE9ristique du moteur : <b>Cm = C0 (1 \u2212 \u03C9/\u03C90)</b>, le couple baisse quand la vitesse augmente.","Couple r\xE9sistant ramen\xE9 au moteur : <b>Cr = m g k R</b> (le poids de la charge)."],["TEC sous forme puissance : <b>Jeq \u03C9\u0307 = Cm \u2212 Cr</b>. L'\xE9cart entre les deux droites acc\xE9l\xE8re le moteur.","Cet \xE9cart diminue : le moteur acc\xE9l\xE8re de moins en moins et tend vers <b>\u03C9\u221E</b>, o\xF9 Cm = Cr."],["<b>\u03C9(t) = \u03C9\u221E (1 \u2212 e^(\u2212t/\u03C4))</b> avec <b>\u03C4 = Jeq \u03C90 / C0</b>.","\xC0 t = \u03C4 : 63 % de \u03C9\u221E ; \xE0 t = 3\u03C4 : 95 %. La tangente \xE0 l'origine coupe l'asymptote \xE0 t = \u03C4."],["Plus d'inertie \xE9quivalente \u27F9 d\xE9marrage plus lent ; plus de charge \u27F9 vitesse finale plus basse."]],F=[{txt:"Le treuil du cours (charge 200 kg) est entra\xEEn\xE9 par un moteur dont le couple <b>baisse avec la vitesse</b>. Comparons les deux couples."},{txt:"Le d\xE9marrage : le point de fonctionnement glisse le long de la caract\xE9ristique, la vitesse monte <b>de moins en moins vite</b>."},{txt:"La <b>constante de temps \u03C4</b> r\xE9sume la rapidit\xE9 du d\xE9marrage."},{txt:"<b>\xC0 vous de jouer</b> : changez la charge lev\xE9e et le couple de d\xE9marrage du moteur."}];F[0].seq=[[0,`La droite <b style="color:#e8c35a">dor\xE9e</b> est la caract\xE9ristique du moteur : 40 N\xB7m \xE0 l'arr\xEAt, 0 N\xB7m \xE0 vide (160 rad/s).`],[4,'La droite <b style="color:#ff4a3c">rouge</b> est le couple r\xE9sistant ramen\xE9 au moteur : Cr = m g k R = 200 \xD7 9,81 \xD7 0,01 \u2248 19,6 N\xB7m.'],[8,`Au d\xE9marrage, Cm = 40 N\xB7m > Cr : l'\xE9cart <b style="color:#b18cff">Cm \u2212 Cr</b> acc\xE9l\xE8re l'ensemble. Le moteur d\xE9marre.`]];F[1].seq=[[0,"Jeq \u03C9\u0307 = Cm \u2212 Cr : plus l'\xE9cart est grand, plus l'acc\xE9l\xE9ration est forte."],[3,"La vitesse monte, Cm baisse, l'\xE9cart se r\xE9duit\u2026 La courbe \u03C9(t) s'aplatit."],[6.5,'Le moteur se stabilise quand Cm = Cr : <b style="color:#5fd38d">\u03C9\u221E \u2248 81,5 rad/s</b> (778 tr/min), soit une lev\xE9e \xE0 0,82 m/s.']];F[2].seq=[[0,`La tangente \xE0 l'origine coupe l'asymptote \xE0 t = \u03C4 = Jeq \u03C90 / C0 = 0,033 \xD7 160 / 40 = <b style="color:#e8c35a">0,132 s</b>.`],[4.5,"\xC0 \u03C4, la vitesse atteint 63 % de \u03C9\u221E ; \xE0 3\u03C4 \u2248 0,40 s, 95 % : le d\xE9marrage est pratiquement fini."]];var ge=ce(F,be,e=>{E=null,e===3&&oe()}),L={m:200,C0:40},ae=u("iM"),se=u("iC");function oe(){ae.value=L.m,se.value=L.C0,u("vM").textContent=d(L.m,0)+" kg",u("vC").textContent=d(L.C0,0)+" N\xB7m",E=null}ae.oninput=()=>{L.m=+ae.value,oe()};se.oninput=()=>{L.C0=+se.value,oe()};function fe(e,t){let s=.013000000000000001+e*V*V,o=e*he*V,n=w*(1-o/t),i=s*w/t;return{Jeq:s,Cr:o,C0:t,winf:n,tau:i,cale:o>=t}}var ie=e=>{let t=10**Math.floor(Math.log10(e)),s=e/t;return(s<1.5?1:s<3.5?2:s<7.5?5:10)*t},E=null;function Ce(e){if(e.portrait){let s=(e.h-10)/2;return[{x:e.x,y:e.y,w:e.w,h:s},{x:e.x,y:e.y+s+10,w:e.w,h:s}]}let t=(e.w-12)/2;return[{x:e.x,y:e.y,w:t,h:e.h},{x:e.x+t+12,y:e.y,w:t,h:e.h}]}function ve(e,t,s,o){let n=ne(e,0,w*1.08,0,Math.max(t.C0,t.Cr)*1.18,{pasX:40,pasY:ie(Math.max(t.C0,t.Cr)/4),nomX:"\u03C9 (rad/s)",nomY:"C (N\xB7m)"});if(R("Couples ramen\xE9s au moteur",e.x+e.w/2,e.y+14,v,12,"center",700),U(n,i=>t.C0*(1-i/w),0,w,C,2.6),k("Cm = C0 (1 \u2212 \u03C9/\u03C90)",n.X(w*.42),n.Y(t.C0*.58)-18,C,11.5,"left"),o.Cr&&(c.ctx.globalAlpha=o.Cr,U(n,()=>t.Cr,0,w*1.06,O,2.4),k("Cr = m g k R",n.X(w*1.04),n.Y(t.Cr)-14,O,11.5,"right"),c.ctx.globalAlpha=1),!t.cale&&o.ecart){let i=t.C0*(1-s/w);c.ctx.globalAlpha=o.ecart,i-t.Cr>.3&&(B(n.X(s),n.Y(t.Cr),n.X(s),n.Y(i),z,3),k("Cm \u2212 Cr",n.X(s)+8,n.Y((i+t.Cr)/2),z,11.5,"left")),T(n.X(s),n.Y(i),K,6),c.ctx.globalAlpha=1}!t.cale&&o.final&&(y(n.X(t.winf),n.Y(0),n.X(t.winf),n.Y(t.Cr),W,1.5,[5,4]),T(n.X(t.winf),n.Y(t.Cr),W,6),k(`\u03C9\u221E = ${d(t.winf,1)}`,n.X(t.winf),n.Y(0)-14,W,11.5))}function ye(e,t,s,o){let n=5*t.tau,i=t.cale?100:Math.max(40,t.winf*1.3),a=ne(e,0,n*1.05,0,i,{pasX:ie(n/5),pasY:ie(i/5),nomX:"t (s)",nomY:"\u03C9 (rad/s)"});if(R("Vitesse du moteur"+(o.ralenti?" \xB7 ralenti":""),e.x+e.w/2,e.y+14,v,12,"center",700),t.cale){k("Cr \u2265 C0 : le moteur ne d\xE9marre pas",e.x+e.w/2,e.y+e.h/2,O,13);return}let r=l=>t.winf*(1-Math.exp(-l/t.tau));if(y(a.X(0),a.Y(t.winf),a.X(n*1.05),a.Y(t.winf),"rgba(95,211,141,.6)",1.3,[6,4]),U(a,r,0,Math.min(s,n),Z,2.8),s>0&&T(a.X(Math.min(s,n)),a.Y(r(Math.min(s,n))),Z,5),o.tau){let l=o.tau;c.ctx.globalAlpha=l,y(a.X(0),a.Y(0),a.X(t.tau),a.Y(t.winf),C,1.6,[4,4]),y(a.X(t.tau),a.Y(0),a.X(t.tau),a.Y(r(t.tau)),C,1.2,[3,3]),T(a.X(t.tau),a.Y(r(t.tau)),C,5),k("\u03C4 : 63 %",a.X(t.tau)+8,a.Y(r(t.tau))+14,C,11.5,"left"),y(a.X(3*t.tau),a.Y(0),a.X(3*t.tau),a.Y(r(3*t.tau)),C,1.2,[3,3]),T(a.X(3*t.tau),a.Y(r(3*t.tau)),C,5),k("3\u03C4 : 95 %",a.X(3*t.tau),a.Y(r(3*t.tau))+16,C,11.5),c.ctx.globalAlpha=1}}me(e=>{let t=h.etape,s=ue();te(s);let[o,n]=Ce(s),i=t===3?fe(L.m,L.C0):fe(200,40);E===null&&(E=e);let a=t===0?1e9:t===1?2.5:.5,r=Math.max(0,e-E-a)*(5*i.tau/xe);r>5*i.tau*1.25&&(E=null);let l=i.cale?0:i.winf*(1-Math.exp(-r/i.tau));ve(o,i,l,{Cr:t===0?G(e,4,5):1,ecart:t===0?G(e,8,9):1,final:t>=1&&(t>1||e>6.5)}),ye(n,i,t===0?0:r,{tau:t===2?G(e,.5,1.5):t===3?1:0,ralenti:t>=1}),t===0?J('<div class="eq">Cm = C0 (1 \u2212 \u03C9/\u03C90) &nbsp;\xB7&nbsp; Cr = m g k R \u2248 19,6 N\xB7m</div><div class="sous">C0 = 40 N\xB7m \xB7 \u03C90 = 160 rad/s \xB7 m = 200 kg \xB7 k = 0,1 \xB7 R = 0,1 m</div>'):t===1?J(`<div class="eq">Jeq \u03C9\u0307 = Cm \u2212 Cr &nbsp;\u27F9&nbsp; 0,033 \u03C9\u0307 + 0,25 \u03C9 = 20,38</div><div class="sous">t = ${d(r,3)} s \xB7 \u03C9 = ${d(l,1)} rad/s \xB7 r\xE9gime permanent \u03C9\u221E = 20,38 / 0,25 \u2248 ${d(i.winf,1)} rad/s</div>`):t===2?J(`<div class="eq">\u03C9(t) = \u03C9\u221E (1 \u2212 e^(\u2212t/\u03C4)) &nbsp;\xB7&nbsp; \u03C4 = Jeq \u03C90 / C0 = ${d(i.tau,3)} s</div><div class="sous">63 % de \u03C9\u221E \xE0 \u03C4 = ${d(i.tau,3)} s \xB7 95 % \xE0 3\u03C4 = ${d(3*i.tau,2)} s</div>`):J(i.cale?`<div class="eq">Cr = ${d(i.Cr,1)} N\xB7m \u2265 C0 = ${d(L.C0,0)} N\xB7m : le moteur <span style="color:${O}">cale</span></div><div class="sous">il ne peut pas lever la charge : il faut un moteur plus puissant ou un r\xE9ducteur plus d\xE9multipli\xE9</div>`:`<div class="eq">\u03C9\u221E = \u03C90 (1 \u2212 Cr/C0) = <span style="color:${W}">${d(i.winf,1)} rad/s</span> &nbsp;\xB7&nbsp; \u03C4 = Jeq \u03C90 / C0 = <span style="color:${C}">${d(i.tau,3)} s</span></div><div class="sous">Jeq = 0,013 + m (kR)\xB2 = ${d(i.Jeq,4)} kg\xB7m\xB2 \xB7 Cr = ${d(i.Cr,1)} N\xB7m \xB7 vitesse de lev\xE9e k R \u03C9\u221E = ${d(V*i.winf,2)} m/s</div>`)});ge(0);})();
+</script>
+</body>
+</html>

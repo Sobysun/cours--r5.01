@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>R5.01 · Énergies — Le mouton de Charpy</title>
+<!--
+  Gabarit commun des applications « Visualiser » de R5.01 (2D et 3D).
+  Il est rempli par construire_tout.py : titre, sous-titre du bandeau, contrôles
+  propres à l’application (fichier « extra ») et code JavaScript compilé par esbuild.
+  Disposition : le dessin occupe tout l'écran (#vue) ; par-dessus, un bandeau en haut (header, .aide)
+  et, en bas, la pile #bas = légende de l'étape + contrôles propres + barre de navigation.
+  Trois formats d'écran sont traités : ordinateur / tablette, téléphone en portrait (≤ 640 px de large)
+  et téléphone en paysage (≤ 500 px de haut).
+-->
+<style>
+  /* ── Couleurs et polices communes ─────────────────────────────────────────────────────────── */
+  :root { --fond: #0b0c10; --texte: #f3f1ea; --doux: #9aa0aa; --pale: #6e737d; --or: #e8c35a; --bouton: #15171d; --bord: #2c3039;
+          --ui: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --serif: Georgia, "Times New Roman", serif;
+          --marge-bas: max(14px, env(safe-area-inset-bottom)); }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--serif); overflow: hidden;
+               -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button { font-family: var(--ui); }
+
+  /* ── Zone de dessin plein écran ───────────────────────────────────────────────────────────── */
+  #vue { position: fixed; inset: 0; }
+  #vue canvas { display: block; touch-action: none; }
+  .etiquettes { position: absolute; inset: 0; pointer-events: none; }        /* étiquettes HTML posées sur la 3D */
+  .cote { color: var(--texte); font: 600 14px var(--ui); background: rgba(11,12,16,.55); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  .nom { font: 700 15px var(--serif); padding: 1px 7px; border-radius: 5px; background: rgba(11,12,16,.7); }
+  .note { font: 600 13px var(--ui); color: #fff; background: rgba(11,12,16,.78); border: 1px solid rgba(232,195,90,.7); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+  .c-a3 { color: #6fa3ff; } .c-a2b { color: #5fd39a; } .c-ab2 { color: #ffa45e; } .c-b3 { color: #ffd166; }   /* couleurs du cube (a + b)³ */
+
+  /* ── Bandeau du haut ──────────────────────────────────────────────────────────────────────── */
+  header { position: fixed; top: 0; left: 0; right: 0; padding: 12px 18px; display: flex; justify-content: space-between; align-items: baseline;
+           pointer-events: none; font: 14px var(--ui); color: var(--doux); }
+  header b { color: var(--or); font-weight: 600; }
+  .aide { position: fixed; top: 38px; left: 18px; font: 12.5px var(--ui); color: var(--pale); pointer-events: none; }
+
+  /* ── Pile du bas : légende, contrôles propres, navigation ─────────────────────────────────── */
+  #bas { position: fixed; left: 50%; bottom: var(--marge-bas); transform: translateX(-50%); width: min(900px, calc(100vw - 16px));
+         display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #legende { background: rgba(0,0,0,.62); border-radius: 10px; padding: 12px 20px; font-size: clamp(15px, 2.1vw, 22px); line-height: 1.45; text-align: center; box-sizing: border-box; max-width: 100%; }
+  #legende b { color: #fff; }
+  .nav { display: flex; align-items: center; justify-content: center; gap: 10px; font: 14px var(--ui); max-width: 100%; }
+  .nav button { font: inherit; background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .nav button:disabled { opacity: .35; cursor: default; }
+  #points { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .nav .point { width: 12px; height: 12px; border-radius: 50%; background: #3a3f4a; border: none !important; padding: 0 !important; flex: 0 0 auto; }
+  .nav .point.actif { background: var(--or); }
+  body.mode-special #prec, body.mode-special #suiv, body.mode-special #points, body.mode-special #rejouer { visibility: hidden; }
+
+  /* contrôles « À vous de jouer » (curseurs, boutons) */
+  .reglages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; font: 14px var(--ui); background: rgba(0,0,0,.45); border-radius: 10px; padding: 8px 14px; max-width: 100%; box-sizing: border-box; }
+  .reglages label { display: flex; align-items: center; gap: 6px; }
+  .reglages input[type=range] { width: 120px; accent-color: var(--or); }
+  .reglages button { font: inherit; background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  #verif { font: 15px var(--serif); text-align: center; color: #d9d6cc; }
+
+  /* ── Éléments propres à certaines applications ────────────────────────────────────────────── */
+  #message { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; font: 16px var(--ui);
+             color: var(--texte); background: rgba(11,12,16,.92); z-index: 5; cursor: pointer; }
+  #echelle { position: fixed; right: 14px; top: 64px; list-style: none; margin: 0; padding: 8px 10px; background: rgba(0,0,0,.45); border-radius: 10px; font: 13px var(--ui); color: var(--doux); }
+  #echelle li { padding: 3px 4px; cursor: pointer; border-left: 3px solid transparent; }
+  #echelle li span { color: var(--pale); margin-left: 6px; font-size: 12px; }
+  #echelle li.ici { color: #fff; border-left-color: var(--or); }
+  #echelle li.ici span { color: var(--or); }
+  #barre { display: flex; align-items: center; gap: 8px; font: 600 13px var(--ui); color: var(--texte); }   /* barre d'échelle */
+  #barre i { display: block; height: 6px; border: 2px solid var(--texte); border-top: none; }
+  #credits { position: fixed; left: 10px; bottom: 6px; z-index: 3; font: 11px var(--ui); color: #8a8f99; max-width: min(520px, 90vw); }
+  #credits summary { cursor: pointer; }
+  #credits ul { margin: 6px 0 0; padding: 8px 10px 8px 22px; background: rgba(16,18,22,.94); border: 1px solid #333842; border-radius: 6px; line-height: 1.5; color: #c9ccd2; }
+  #credits a { color: #e8b923; }
+
+  /* ── Superpositions des applications pas à pas : sous-titres, équation, « À retenir » ───────
+     (règles de base ; les applications peuvent les préciser dans leur fichier « extra ») */
+  #legende .fil { font: 11.5px 'Segoe UI', system-ui, sans-serif; color: #6e737d; margin-top: 6px; letter-spacing: .05em; }
+  #legende .fil b { color: #e8c35a; }
+  #legende:has(.fil) { cursor: pointer; }
+  #legende.neuf { animation: apparait .45s ease; }
+  @keyframes apparait { from { opacity: .15; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #equation { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); text-align: center; background: rgba(11,12,16,.86); border: 1px solid rgba(232,195,90,.5); border-radius: 12px; padding: 7px 22px 8px; white-space: nowrap; z-index: 2; }
+  #equation .eq { font: 600 23px Georgia, serif; color: #f3f1ea; margin: 2px 0; }
+  #equation .eq.gris { color: #8a8f99; font-size: 19px; }
+  #equation .vive { font-variant-numeric: tabular-nums; }
+  #equation .sous { font: 14px 'Segoe UI', system-ui, sans-serif; color: #b9bcc4; margin-top: 2px; }
+  #retenir { position: fixed; right: 14px; top: 150px; width: 340px; font: 13.5px 'Segoe UI', system-ui, sans-serif; background: rgba(11,12,16,.86); border: 1px solid rgba(232,195,90,.45); border-radius: 10px; padding: 8px 12px; line-height: 1.4; z-index: 2; max-height: calc(100vh - 410px); overflow-y: auto; }
+  #retenir .titre { font-weight: 600; color: #e8c35a; margin-bottom: 4px; }
+  #retenir .rnote { color: #b9bcc4; padding: 3px 0 3px 10px; border-left: 2px solid #2c3039; margin: 3px 0; }
+  #retenir .rnote.neuve { color: #f3f1ea; border-left-color: #e8c35a; }
+  #retenir .rnote b { color: #f3f1ea; }
+
+  /* ── Téléphone en portrait ────────────────────────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    header { padding: 10px 12px; font-size: 13px; }
+    header span:last-child { display: none; }
+    .aide { display: none; }
+    #bas { gap: 7px; }
+    #legende { padding: 9px 12px; font-size: 15px; line-height: 1.4; }
+    .nav { gap: 6px; }
+    .nav button { padding: 8px 11px; }
+    .nav .long { display: none; }                  /* « Précédent », « Suivant », « Rejouer » : flèches seules */
+    #points { gap: 6px; }
+    .nav .point { width: 10px; height: 10px; }
+    body.longue #points { display: none !important; }
+    .reglages { gap: 6px 10px; padding: 6px 10px; font-size: 13px; }
+    .reglages input[type=range] { width: 90px; }
+    .reglages button { padding: 6px 10px; }
+    #verif { font-size: 13px; }
+    #echelle { top: 60px; right: 6px; font-size: 11px; padding: 4px 6px; }
+    #echelle li span { display: none; }
+    .note { font-size: 11px; padding: 1px 5px; }
+    #credits { bottom: auto; top: 34px; left: 12px; }
+  }
+  @media (max-width: 360px) {
+    .nav button { padding: 7px 9px; }
+    #legende { font-size: 14px; }
+  }
+
+  /* ── Téléphone en paysage (peu de hauteur) : tout le bas se tasse ─────────────────────────── */
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { padding: 6px 14px; font-size: 12.5px; }
+    .aide { display: none; }
+    #bas { gap: 5px; bottom: max(6px, env(safe-area-inset-bottom)); width: min(760px, calc(100vw - 16px)); }
+    #legende { padding: 6px 14px; font-size: 14px; line-height: 1.35; }
+    .nav { gap: 8px; font-size: 13px; }
+    .nav button { padding: 5px 11px; }
+    .nav .point { width: 10px; height: 10px; }
+    .reglages { padding: 4px 10px; gap: 4px 12px; font-size: 13px; }
+    .reglages button { padding: 4px 10px; }
+    #verif { font-size: 13px; }
+    #echelle { top: 34px; font-size: 11px; padding: 4px 6px; }
+    #credits { bottom: auto; top: 26px; left: 12px; }
+    body:has(#echelle) #bas { width: min(760px, calc(100vw - 330px)); }   /* l'échelle occupe le bord droit */
+  }
+</style>
+</head>
+<body>
+<div id="vue"></div>
+<header><span><b>R5.01</b> · Énergie mécanique et résilience</span><span>IUT d'Angoulême · GMP</span></header>
+<div class="aide">Faites tourner le modèle avec la souris ou un doigt · molette ou pincement pour zoomer</div>
+<div id="bas">
+  <div id="legende"></div>
+  <div id="jouer" class="reglages" style="display:none">
+    <label>K <input id="iK" type="range" min="0" max="320" step="5" value="100"><span id="vK">100 J</span></label>
+    <label>θ0 <input id="iT" type="range" min="60" max="160" step="5" value="150"><span id="vT">150°</span></label>
+    <button id="lacher">▶ Lâcher</button>
+  </div>
+  <div id="equation"></div>
+  <div id="retenir"></div>
+  <style>
+    .reglages button#lacher { border-color: #e8c35a; color: #e8c35a; }
+    .reglages span { min-width: 46px; font-variant-numeric: tabular-nums; }
+  </style>
+
+  <style>
+    /* Superpositions sur petits écrans. Placées APRÈS les contrôles propres de l'application, comme
+       avant le regroupement : elles l'emportent sur les réglages de base que l'application précise. */
+    @media (max-aspect-ratio: 1/1) {
+        #equation { top: 64px; padding: 4px 10px; max-width: 94vw; white-space: normal; } #equation .eq { font-size: 15px; } #equation .eq.gris { font-size: 13px; } #equation .sous { font-size: 11.5px; }
+        #retenir { top: 30px; right: 8px; width: auto; max-width: 70vw; font-size: 12.5px; padding: 4px 9px; cursor: pointer; max-height: 60vh; }
+        #retenir .rnote { display: none; } #retenir.ouvert .rnote { display: block; } #retenir .titre { margin: 0; } #retenir .titre::after { content: ' ▾'; }
+        body:has(#retenir) .reglages input[type=range] { width: 70px; }
+    }
+    body.compact .aide { display: none; }
+    body.compact #retenir { top: 34px !important; right: 8px; left: auto !important; width: auto; max-width: min(420px, 60vw); max-height: 70vh !important; font-size: 13px; padding: 4px 10px; cursor: pointer; z-index: 3; }
+    body.compact #retenir .rnote { display: none; } body.compact #retenir.ouvert .rnote { display: block; } body.compact #retenir .titre { margin: 0; } body.compact #retenir .titre::after { content: ' ▾'; } body.compact #retenir.ouvert .titre::after { content: ' ▴'; } body.compact #retenir.ouvert { background: rgba(11,12,16,.97); box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+    body:has(#retenir) header span:last-child { display: none; }    /* « À retenir » occupe le coin haut droit */
+    body:has(#equation:not(:empty)) .aide { display: none; }       /* l'équation prend la place de l'aide */
+    @media (max-aspect-ratio: 1/1) { #credits { bottom: auto; top: 34px; left: 12px; } }   /* tablette en portrait : crédits en haut */
+    @media (max-aspect-ratio: 1/1) and (min-width: 641px) { #credits { top: 62px; } }   /* sous la ligne d'aide, visible sur tablette */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #equation { top: 30px; padding: 3px 12px; max-width: calc(100vw - 330px); white-space: normal; }   /* laisse la place de « À retenir » */ #equation .eq { font-size: 17px; margin: 1px 0; } #equation .eq.gris { font-size: 14px; } #equation .sous { font-size: 12px; }
+    }
+  </style>
+  <div class="nav">
+    <button id="prec" aria-label="Étape précédente">◀<span class="long"> Précédent</span></button>
+    <span id="points"></span>
+    <button id="suiv" aria-label="Étape suivante"><span class="long">Suivant </span>▶</button>
+    <button id="rejouer" aria-label="Recommencer">↺<span class="long"> Rejouer</span></button>
+  </div>
+</div>
+<script>
+// Toucher dans l'application : on le signale à la page qui la contient (menu Visualiser), qui le
+// transmet au tableau de bord. Le toucher « active » aussi les pages parentes : le tableau peut alors
+// remettre le plein écran que le bouton retour d'Android a fait quitter.
+if (window.parent !== window) addEventListener('pointerup', () => { try { parent.postMessage({ r103: 'toucher' }, '*'); } catch (e) {} }, true);
+</script>
+<script>(()=>{var f=(e,n=0)=>{let o=Math.abs(e)<.5*10**-n?0:e;return(n?o.toFixed(n):String(Math.round(o))).replace(".",",").replace(/^-/,"\u2212")};var I="#e8c35a",O="#f3f1ea",P="#8a8f99",le="#4d9bff";var q="#ff4a3c";var re="#ffa45e",x=e=>document.getElementById(e),c={ctx:null,W:0,H:0,DPR:1},J=x("vue"),$=document.createElement("canvas");J.appendChild($);c.ctx=$.getContext("2d");function N(){c.DPR=Math.min(2,devicePixelRatio||1),c.W=J.clientWidth,c.H=J.clientHeight,$.width=c.W*c.DPR,$.height=c.H*c.DPR,$.style.width=c.W+"px",$.style.height=c.H+"px"}addEventListener("resize",N);"ResizeObserver"in window&&new ResizeObserver(N).observe(J);N();var m={etape:0,t0:performance.now()};function ce(){return(performance.now()-m.t0)/1e3}var M=null,C=-1,H=x("legende");function ue(){if(!M)return;let e=ce(),n=0;if(M.forEach(([t],a)=>{t<=e&&(n=a)}),n===C)return;C=n;let o=M.length>1?`<div class="fil">${M.map((t,a)=>a===n?"<b>\u25CF</b>":"\u25CF").join(" ")}${n<M.length-1?" &nbsp;\xB7 touchez le texte pour passer \xE0 la suite":""}</div>`:"";H.innerHTML=M[n][1]+o,H.classList.remove("neuf"),H.offsetWidth,H.classList.add("neuf")}H.addEventListener("click",()=>{M&&C<M.length-1&&(m.t0=performance.now()-M[C+1][0]*1e3-50)});var j=x("equation"),D=x("retenir");document.body.append(j,D);function he(e,n,o=()=>{}){let t=x("legende"),a=x("points");a.innerHTML=e.map((i,r)=>`<button class="point" aria-label="\xC9tape ${r+1}"></button>`).join("");let l=[...a.children];function s(i){m.etape=Math.max(0,Math.min(e.length-1,i)),M=e[m.etape].seq||null,C=-1,M||(t.innerHTML=e[m.etape].txt),l.forEach((r,u)=>r.classList.toggle("actif",u===m.etape)),x("prec").disabled=m.etape===0,x("suiv").disabled=m.etape===e.length-1,m.t0=performance.now(),D.innerHTML='<div class="titre">\u{1F4CC} \xC0 retenir</div>'+n.slice(0,m.etape+1).map((r,u)=>r.map(S=>`<div class="rnote${u===m.etape?" neuve":""}">${S}</div>`).join("")).join(""),x("jouer").style.display=m.etape===e.length-1?"flex":"none",o(m.etape),ue()}return x("prec").onclick=()=>s(m.etape-1),x("suiv").onclick=()=>s(m.etape+1),x("rejouer").onclick=()=>s(0),l.forEach((i,r)=>i.onclick=()=>s(r)),D.addEventListener("click",()=>D.classList.toggle("ouvert")),document.querySelector(".aide").textContent="Suivez les \xE9tapes avec les boutons du bas",window.__aller=s,s}function G(e){j.innerHTML!==e&&(j.innerHTML=e)}function fe(){let{W:e,H:n}=c,o=e<n,t=!o&&(e<1100||n<700);document.body.classList.toggle("compact",t);let a=(j.innerHTML?j.getBoundingClientRect().bottom:40)+12,l=x("bas").getBoundingClientRect().top-10,s=o||t?e-8:e-370;return{x:8,y:a,w:s-8,h:Math.max(80,l-a),portrait:o,compact:t}}var xe='"Segoe UI", system-ui, sans-serif';function k(e,n,o,t=O,a=14,l="center",s=600,i=xe){let r=c.ctx;r.fillStyle=t,r.font=`${s} ${a}px ${i}`,r.textAlign=l,r.textBaseline="middle",r.fillText(e,n,o)}function b(e,n,o,t,a,l=1,s=null){let i=c.ctx;i.strokeStyle=a,i.lineWidth=l,i.setLineDash(s||[]),i.beginPath(),i.moveTo(e,n),i.lineTo(o,t),i.stroke(),i.setLineDash([])}function X(e,n,o,t,a,l=2){let s=Math.hypot(o-e,t-n);if(s<2)return;let i=c.ctx,r=Math.atan2(t-n,o-e),u=Math.min(10,s*.45);b(e,n,o-u*.7*Math.cos(r),t-u*.7*Math.sin(r),a,l),i.fillStyle=a,i.beginPath(),i.moveTo(o,t),i.lineTo(o-u*Math.cos(r-.42),t-u*Math.sin(r-.42)),i.lineTo(o-u*Math.cos(r+.42),t-u*Math.sin(r+.42)),i.fill()}function U(e,n,o,t,a=12,l="center"){let s=c.ctx;s.font=`700 ${a}px ${xe}`;let i=s.measureText(e).width+14,r=Math.max(4,Math.min(c.W-i-4,l==="left"?n:l==="right"?n-i:n-i/2));s.fillStyle="rgba(11,12,16,.9)",s.strokeStyle=t,s.lineWidth=1.2,s.beginPath(),s.roundRect(r,o-11,i,22,7),s.fill(),s.stroke(),k(e,r+i/2,o,t,a,"center",700)}function me(e,n,o,t=6){let a=c.ctx;a.beginPath(),a.arc(e,n,Math.max(0,t),0,Math.PI*2),a.fillStyle=o,a.fill(),a.strokeStyle="#0b0c10",a.lineWidth=2,a.stroke()}function Q(e,n=10,o="rgba(15,17,22,.6)"){let t=c.ctx;t.fillStyle=o,t.beginPath(),t.roundRect(e.x,e.y,Math.max(0,e.w),Math.max(0,e.h),n),t.fill()}function pe(e){function n(){ue();let{ctx:o,DPR:t,W:a,H:l}=c;a&&l&&(o.setTransform(t,0,0,t,0,0),o.clearRect(0,0,a,l),e(ce())),requestAnimationFrame(n)}requestAnimationFrame(n)}function de(e,n,o,t=P){b(e,n,o,n,t,2);for(let a=e+4;a<o;a+=10)b(a,n+1,a-7,n+9,"rgba(138,143,153,.55)",1)}function be(e,n,o,t,a,l,s=O){let i=c.ctx;i.save(),i.translate(e,n),i.rotate(-a),i.fillStyle=l,i.strokeStyle=s,i.lineWidth=1.6,i.beginPath(),i.roundRect(-o/2,-t/2,o,t,4),i.fill(),i.stroke(),i.restore()}function ge(e,n,o,t,a,l=I,s=1.6){let i=c.ctx;i.strokeStyle=l,i.lineWidth=s,i.beginPath(),i.arc(e,n,o,-t,-a,a>t),i.stroke()}function ve(e,n,o,t=""){let a=n.length,l=c.ctx,s=e.h-(t?46:30),i=e.y+e.h-18,r=Math.min(46,(e.w-10)/a-12);t&&k(t,e.x+e.w/2,e.y+10,P,12,"center",700),n.forEach((u,S)=>{let h=e.x+(S+.5)*e.w/a,d=Math.max(0,Math.min(1,u.val/o))*s;l.fillStyle="rgba(255,255,255,.06)",l.fillRect(h-r/2,i-s,r,s),l.fillStyle=u.c,l.fillRect(h-r/2,i-d,r,d),k(u.nom,h,i+10,u.c,12,"center",700),k(u.txt??f(u.val,0),h,Math.max(e.y+(t?24:8),i-d-9),O,11.5,"center",600)})}function Y(e,n,o,t,a,l=P){X((e+o)/2,(n+t)/2,e,n,l,1.2),X((e+o)/2,(n+t)/2,o,t,l,1.2);let s=Math.abs(o-e)<Math.abs(t-n);U(a,(e+o)/2+(s?4:0),(n+t)/2-(s?0:14),l,12,s?"left":"center")}function Me(){let e=null;return n=>{let o=e===null||n<e?0:Math.min(.05,n-e);return e=n,o}}var w=9.81,L=20,R=.8,g=e=>e*Math.PI/180,te=e=>e*180/Math.PI,E=e=>R*(1-Math.cos(e)),Z=L*w*(E(g(150))-E(g(60))),Ee=[["Sans frottement, l'\xE9nergie m\xE9canique se conserve : <b>Em = Ec + Ep = constante</b>.","Au point bas, toute l'\xE9nergie potentielle est devenue cin\xE9tique : <b>\xBD m v\xB2 = m g h0</b>."],["En cassant l'\xE9prouvette, le marteau lui c\xE8de une \xE9nergie <b>K</b> : son \xE9nergie m\xE9canique diminue d'autant.","Il remonte donc <b>moins haut</b> de l'autre c\xF4t\xE9."],["<b>K = m g (h0 \u2212 h1)</b>, avec h = L (1 \u2212 cos \u03B8).","On lit simplement l'angle de remont\xE9e : c'est la mesure de la <b>r\xE9silience</b> du mat\xE9riau."],["Un mat\xE9riau fragile absorbe peu d'\xE9nergie : le marteau remonte presque aussi haut qu'il est parti."]],_=[{txt:"Le marteau d'un mouton de Charpy (20 kg, G \xE0 0,80 m de l'axe) est l\xE2ch\xE9 \xE0 <b>150\xB0</b>. Sans \xE9prouvette, suivons ses \xE9nergies."},{txt:"On place une <b>\xE9prouvette entaill\xE9e</b> au point bas. Le marteau la casse et remonte de l'autre c\xF4t\xE9."},{txt:"La mesure : l'aiguille garde l'angle de remont\xE9e, <b>60\xB0</b>. On en d\xE9duit l'\xE9nergie absorb\xE9e."},{txt:"<b>\xC0 vous de jouer</b> : choisissez l'\xE9nergie absorb\xE9e par l'\xE9prouvette et l'angle de l\xE2cher."}];_[0].seq=[[0,'En haut, le marteau est immobile : toute son \xE9nergie est <b style="color:#4d9bff">potentielle</b>, Ep = m g h0.'],[3.5,`En descendant, Ep se transforme en \xE9nergie <b style="color:#ffa45e">cin\xE9tique</b>. La barre <b style="color:#e8c35a">Em</b> ne bouge pas : sans frottement, l'\xE9nergie m\xE9canique se conserve.`],[8,"Au point bas, v = \u221A(2 g h0) \u2248 5,4 m/s. Puis il remonte exactement \xE0 150\xB0 de l'autre c\xF4t\xE9."]];_[1].seq=[[0,"M\xEAme l\xE2cher, mais cette fois une \xE9prouvette attend au point bas."],[2.2,`Au choc, le marteau c\xE8de \xE0 l'\xE9prouvette une \xE9nergie <b style="color:#ff4a3c">K</b> : son \xE9nergie m\xE9canique <b>chute</b> d'un coup.`],[5,"Avec moins d'\xE9nergie, il remonte moins haut : seulement jusqu'\xE0 60\xB0."]];_[2].seq=[[0,"h0 = 0,80 \xD7 (1 \u2212 cos 150\xB0) \u2248 1,49 m ; h1 = 0,80 \xD7 (1 \u2212 cos 60\xB0) = 0,40 m."],[4,`K = m g (h0 \u2212 h1) = 20 \xD7 9,81 \xD7 1,09 \u2248 <b style="color:#e8c35a">214 J</b>. Il suffit de lire l'angle : pas besoin de mesurer une vitesse.`]];var we=he(_,Ee,e=>{B(),e===3&&ae()}),p={K:100,t0:150},ne=x("iK"),oe=x("iT");function ae(){ne.value=p.K,oe.value=p.t0,x("vK").textContent=f(p.K,0)+" J",x("vT").textContent=f(p.t0,0)+"\xB0"}ne.oninput=()=>{p.K=+ne.value,ae(),B()};oe.oninput=()=>{p.t0=+oe.value,ae(),B()};x("lacher").onclick=()=>B();var v=0,y=0,T=!1,W=!1,ie=0,K=0,se=0,A=0,Re=Me();function B(){let e=m.etape;v=g(e===3?p.t0:150),y=0,T=!1,W=!1,ie=0,K=0,se=0,A=.8}function ye(e,n,o){if(A>0){A-=e;return}if(W){ie+=e,ie>2.8&&B();return}let t=20,a=e/t;for(let l=0;l<t;l++){let s=v;if(y+=-(w/R)*Math.sin(v)*a,v+=y*a,o&&!T&&s>0&&v<=0){T=!0;let i=.5*L*R*R*y*y,r=i-n;if(se=Math.min(n,i),y=r>0?-Math.sqrt(2*r/(L*R*R)):0,r<=0){v=0,W=!0,K=0;return}}if(T&&y>=0){W=!0,K=-v;return}}}function Le(e){if(e.portrait){let o=e.h*.66;return{sc:{x:e.x,y:e.y,w:e.w,h:o},pa:{x:e.x+8,y:e.y+o+4,w:e.w-16,h:e.h-o-8}}}let n=e.w*.64;return{sc:{x:e.x,y:e.y,w:n,h:e.h},pa:{x:e.x+n+10,y:e.y+10,w:e.w-n-18,h:e.h-20}}}function z(e,n){let o=Math.max(60,Math.min((e.h-60)/2,e.w*.36)),t={x:e.x+e.w/2,y:e.y+22+.92*o},a=h=>({x:t.x-o*Math.sin(h),y:t.y+o*Math.cos(h)}),l=c.ctx,s=Math.max(14,o*.13),i=t.y+o+s+10;if(de(e.x+20,i,e.x+e.w-20),b(t.x,t.y,t.x-.75*o,i,"rgba(138,143,153,.35)",6),b(t.x,t.y,t.x+.75*o,i,"rgba(138,143,153,.35)",6),l.fillStyle="#3a3f4a",l.fillRect(t.x-46,i-12,30,12),l.fillRect(t.x+16,i-12,30,12),n.eprouvette){let h=i-20,d=T?Math.min(16,4+30*(n.u||0)):0;l.globalAlpha=T?.55:1,l.fillStyle="#b9bcc4",l.fillRect(t.x-30-d,h,28,8),l.fillRect(t.x+2+d,h,28,8),T||l.fillRect(t.x-2,h+4,4,4),l.globalAlpha=1}let r=n.a0,u=a(r);if(b(t.x,t.y,u.x,u.y,"rgba(243,241,234,.18)",3,[5,5]),ge(t.x,t.y,o*.3,-Math.PI/2,-Math.PI/2-r,P,1.2),k(f(te(r),0)+"\xB0",t.x-o*.36*Math.sin(r/2)-10,t.y+o*.36*Math.cos(r/2),P,12,"right",700),n.aiguille){let h=-n.aiguille,d=a(h);b(t.x,t.y,t.x+(d.x-t.x)*.45,t.y+(d.y-t.y)*.45,q,3),U(`remont\xE9e : ${f(te(n.aiguille),1)}\xB0`,t.x+8,t.y-22,q,12,"left")}let S=a(v);if(b(t.x,t.y,S.x,S.y,"#cfd3da",4),be(S.x,S.y,s*2.2,s*1.3,v,"rgba(232,195,90,.55)"),me(t.x,t.y,O,5),n.cotes){let h=e.x+e.w-36,d=t.y+o,F=t.y+o*Math.cos(r),V=t.y+o*Math.cos(g(60));b(u.x,F,h+6,F,"rgba(232,195,90,.35)",1,[3,3]),b(t.x,d,h+6,d,"rgba(232,195,90,.35)",1,[3,3]),b(t.x+o*Math.sin(g(60)),V,h-22,V,"rgba(255,74,60,.4)",1,[3,3]),Y(h,d,h,F,"h0 = "+f(E(r),2)+" m",I),Y(h-30,d,h-30,V,"h1 = "+f(E(g(60)),2)+" m",q)}return{O:t,Lpx:o}}function ee(e,n,o){let t=L*w*E(v),a=.5*L*R*R*y*y,l=L*w*E(n),s=[{nom:"Ep",val:t,c:le},{nom:"Ec",val:a,c:re},{nom:"Em",val:t+a,c:I}];o!==null&&s.push({nom:"K",val:T?se:0,c:q}),Q(e),ve({x:e.x+4,y:e.y+6,w:e.w-8,h:e.h-10},s,l*1.05,"\xC9nergies (J)")}pe(e=>{let n=m.etape,o=fe(),t=Re(e);Q(o);let{sc:a,pa:l}=Le(o);if(n===0){if(A>0)A-=t;else for(let i=0;i<20;i++)y+=-(w/R)*Math.sin(v)*t/20,v+=y*t/20;z(a,{a0:g(150)}),ee(l,g(150),null),G(`<div class="eq">Em = Ec + Ep = constante &nbsp;\u27F9&nbsp; \xBD m v\xB2 = m g h0</div><div class="sous">h0 = L (1 \u2212 cos 150\xB0) \u2248 1,49 m \xB7 Em = m g h0 \u2248 ${f(L*w*E(g(150)),0)} J \xB7 au point bas v = \u221A(2 g h0) \u2248 ${f(Math.sqrt(2*w*E(g(150))),2)} m/s</div>`)}else if(n===1||n===2)ye(t,Z,!0),z(a,{a0:g(150),eprouvette:!0,aiguille:W&&K>0?K:0,cotes:n===2&&e>.3,u:e}),ee(l,g(150),Z),G(n===1?`<div class="eq">Em apr\xE8s le choc = Em avant \u2212 K</div><div class="sous">l'\xE9prouvette absorbe l'\xE9nergie K : le marteau remonte moins haut</div>`:`<div class="eq">K = m g (h0 \u2212 h1) = 20 \xD7 9,81 \xD7 (1,493 \u2212 0,400) \u2248 <span style="color:${I}">${f(Z,0)} J</span></div><div class="sous">c'est l'\xE9nergie de rupture de l'\xE9prouvette : elle caract\xE9rise la r\xE9silience du mat\xE9riau</div>`);else{let s=g(p.t0),i=L*w*E(s);ye(t,p.K,!0),z(a,{a0:s,eprouvette:!0,aiguille:W&&K>0?K:0,u:e}),ee(l,s,p.K);let r=E(s)-p.K/(L*w),u=r>0?te(Math.acos(1-r/R)):0;G(p.K<i?`<div class="eq">h1 = h0 \u2212 K / (m g) = ${f(E(s),3)} \u2212 ${f(p.K/(L*w),3)} = ${f(r,3)} m &nbsp;\u27F9&nbsp; \u03B81 = <span style="color:${q}">${f(u,1)}\xB0</span></div><div class="sous">\xE9nergie disponible m g h0 = ${f(i,0)} J \xB7 l'\xE9prouvette en absorbe ${f(p.K,0)} J (${f(100*p.K/i,0)} %)</div>`:`<div class="eq">K \u2265 m g h0 = ${f(i,0)} J : le marteau <span style="color:${q}">s'arr\xEAte</span> sur l'\xE9prouvette</div><div class="sous">l'\xE9nergie disponible ne suffit pas pour la casser : il faut l\xE2cher de plus haut</div>`)}});we(0);})();
+</script>
+</body>
+</html>

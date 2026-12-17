@@ -1,0 +1,6 @@
+{
+  "name": "r501-visualiser",
+  "private": true,
+  "description": "Applications « Visualiser » de R5.01 (construites avec esbuild)",
+  "dependencies": { "esbuild": "^0.28.2" }
+}

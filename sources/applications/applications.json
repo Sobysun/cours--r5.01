@@ -1,0 +1,51 @@
+[
+ {
+  "sortie": "ch1_plan_incline.html",
+  "source": "plan_incline.js",
+  "extra": "plan_incline_extra.html",
+  "titre": "R5.01 · Dynamique — Le plan incliné",
+  "sous": "Plan incliné et frottement"
+ },
+ {
+  "sortie": "ch1_treuil.html",
+  "source": "treuil.js",
+  "extra": "treuil_extra.html",
+  "titre": "R5.01 · Dynamique — Le treuil à tambour massif",
+  "sous": "PFD en rotation"
+ },
+ {
+  "sortie": "ch2_moteur.html",
+  "source": "moteur.js",
+  "extra": "moteur_extra.html",
+  "titre": "R5.01 · Travail et puissance — Choisir un moteur",
+  "sous": "Puissance et rendement"
+ },
+ {
+  "sortie": "ch3_volant.html",
+  "source": "volant.js",
+  "extra": "volant_extra.html",
+  "titre": "R5.01 · Énergies — Disque ou anneau ?",
+  "sous": "Moment d'inertie et énergie de rotation"
+ },
+ {
+  "sortie": "ch3_charpy.html",
+  "source": "charpy.js",
+  "extra": "charpy_extra.html",
+  "titre": "R5.01 · Énergies — Le mouton de Charpy",
+  "sous": "Énergie mécanique et résilience"
+ },
+ {
+  "sortie": "ch4_freinage.html",
+  "source": "freinage.js",
+  "extra": "freinage_extra.html",
+  "titre": "R5.01 · Théorème de l'énergie cinétique — La distance de freinage",
+  "sous": "Théorème de l'énergie cinétique"
+ },
+ {
+  "sortie": "ch4_demarrage.html",
+  "source": "demarrage.js",
+  "extra": "demarrage_extra.html",
+  "titre": "R5.01 · Théorème de l'énergie cinétique — Le démarrage du moteur",
+  "sous": "Équation du mouvement"
+ }
+]

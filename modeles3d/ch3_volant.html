@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>R5.01 · Énergies — Disque ou anneau ?</title>
+<!--
+  Gabarit commun des applications « Visualiser » de R5.01 (2D et 3D).
+  Il est rempli par construire_tout.py : titre, sous-titre du bandeau, contrôles
+  propres à l’application (fichier « extra ») et code JavaScript compilé par esbuild.
+  Disposition : le dessin occupe tout l'écran (#vue) ; par-dessus, un bandeau en haut (header, .aide)
+  et, en bas, la pile #bas = légende de l'étape + contrôles propres + barre de navigation.
+  Trois formats d'écran sont traités : ordinateur / tablette, téléphone en portrait (≤ 640 px de large)
+  et téléphone en paysage (≤ 500 px de haut).
+-->
+<style>
+  /* ── Couleurs et polices communes ─────────────────────────────────────────────────────────── */
+  :root { --fond: #0b0c10; --texte: #f3f1ea; --doux: #9aa0aa; --pale: #6e737d; --or: #e8c35a; --bouton: #15171d; --bord: #2c3039;
+          --ui: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --serif: Georgia, "Times New Roman", serif;
+          --marge-bas: max(14px, env(safe-area-inset-bottom)); }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font-family: var(--serif); overflow: hidden;
+               -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button { font-family: var(--ui); }
+
+  /* ── Zone de dessin plein écran ───────────────────────────────────────────────────────────── */
+  #vue { position: fixed; inset: 0; }
+  #vue canvas { display: block; touch-action: none; }
+  .etiquettes { position: absolute; inset: 0; pointer-events: none; }        /* étiquettes HTML posées sur la 3D */
+  .cote { color: var(--texte); font: 600 14px var(--ui); background: rgba(11,12,16,.55); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  .nom { font: 700 15px var(--serif); padding: 1px 7px; border-radius: 5px; background: rgba(11,12,16,.7); }
+  .note { font: 600 13px var(--ui); color: #fff; background: rgba(11,12,16,.78); border: 1px solid rgba(232,195,90,.7); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+  .c-a3 { color: #6fa3ff; } .c-a2b { color: #5fd39a; } .c-ab2 { color: #ffa45e; } .c-b3 { color: #ffd166; }   /* couleurs du cube (a + b)³ */
+
+  /* ── Bandeau du haut ──────────────────────────────────────────────────────────────────────── */
+  header { position: fixed; top: 0; left: 0; right: 0; padding: 12px 18px; display: flex; justify-content: space-between; align-items: baseline;
+           pointer-events: none; font: 14px var(--ui); color: var(--doux); }
+  header b { color: var(--or); font-weight: 600; }
+  .aide { position: fixed; top: 38px; left: 18px; font: 12.5px var(--ui); color: var(--pale); pointer-events: none; }
+
+  /* ── Pile du bas : légende, contrôles propres, navigation ─────────────────────────────────── */
+  #bas { position: fixed; left: 50%; bottom: var(--marge-bas); transform: translateX(-50%); width: min(900px, calc(100vw - 16px));
+         display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #legende { background: rgba(0,0,0,.62); border-radius: 10px; padding: 12px 20px; font-size: clamp(15px, 2.1vw, 22px); line-height: 1.45; text-align: center; box-sizing: border-box; max-width: 100%; }
+  #legende b { color: #fff; }
+  .nav { display: flex; align-items: center; justify-content: center; gap: 10px; font: 14px var(--ui); max-width: 100%; }
+  .nav button { font: inherit; background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .nav button:disabled { opacity: .35; cursor: default; }
+  #points { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .nav .point { width: 12px; height: 12px; border-radius: 50%; background: #3a3f4a; border: none !important; padding: 0 !important; flex: 0 0 auto; }
+  .nav .point.actif { background: var(--or); }
+  body.mode-special #prec, body.mode-special #suiv, body.mode-special #points, body.mode-special #rejouer { visibility: hidden; }
+
+  /* contrôles « À vous de jouer » (curseurs, boutons) */
+  .reglages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; font: 14px var(--ui); background: rgba(0,0,0,.45); border-radius: 10px; padding: 8px 14px; max-width: 100%; box-sizing: border-box; }
+  .reglages label { display: flex; align-items: center; gap: 6px; }
+  .reglages input[type=range] { width: 120px; accent-color: var(--or); }
+  .reglages button { font: inherit; background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  #verif { font: 15px var(--serif); text-align: center; color: #d9d6cc; }
+
+  /* ── Éléments propres à certaines applications ────────────────────────────────────────────── */
+  #message { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; font: 16px var(--ui);
+             color: var(--texte); background: rgba(11,12,16,.92); z-index: 5; cursor: pointer; }
+  #echelle { position: fixed; right: 14px; top: 64px; list-style: none; margin: 0; padding: 8px 10px; background: rgba(0,0,0,.45); border-radius: 10px; font: 13px var(--ui); color: var(--doux); }
+  #echelle li { padding: 3px 4px; cursor: pointer; border-left: 3px solid transparent; }
+  #echelle li span { color: var(--pale); margin-left: 6px; font-size: 12px; }
+  #echelle li.ici { color: #fff; border-left-color: var(--or); }
+  #echelle li.ici span { color: var(--or); }
+  #barre { display: flex; align-items: center; gap: 8px; font: 600 13px var(--ui); color: var(--texte); }   /* barre d'échelle */
+  #barre i { display: block; height: 6px; border: 2px solid var(--texte); border-top: none; }
+  #credits { position: fixed; left: 10px; bottom: 6px; z-index: 3; font: 11px var(--ui); color: #8a8f99; max-width: min(520px, 90vw); }
+  #credits summary { cursor: pointer; }
+  #credits ul { margin: 6px 0 0; padding: 8px 10px 8px 22px; background: rgba(16,18,22,.94); border: 1px solid #333842; border-radius: 6px; line-height: 1.5; color: #c9ccd2; }
+  #credits a { color: #e8b923; }
+
+  /* ── Superpositions des applications pas à pas : sous-titres, équation, « À retenir » ───────
+     (règles de base ; les applications peuvent les préciser dans leur fichier « extra ») */
+  #legende .fil { font: 11.5px 'Segoe UI', system-ui, sans-serif; color: #6e737d; margin-top: 6px; letter-spacing: .05em; }
+  #legende .fil b { color: #e8c35a; }
+  #legende:has(.fil) { cursor: pointer; }
+  #legende.neuf { animation: apparait .45s ease; }
+  @keyframes apparait { from { opacity: .15; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #equation { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); text-align: center; background: rgba(11,12,16,.86); border: 1px solid rgba(232,195,90,.5); border-radius: 12px; padding: 7px 22px 8px; white-space: nowrap; z-index: 2; }
+  #equation .eq { font: 600 23px Georgia, serif; color: #f3f1ea; margin: 2px 0; }
+  #equation .eq.gris { color: #8a8f99; font-size: 19px; }
+  #equation .vive { font-variant-numeric: tabular-nums; }
+  #equation .sous { font: 14px 'Segoe UI', system-ui, sans-serif; color: #b9bcc4; margin-top: 2px; }
+  #retenir { position: fixed; right: 14px; top: 150px; width: 340px; font: 13.5px 'Segoe UI', system-ui, sans-serif; background: rgba(11,12,16,.86); border: 1px solid rgba(232,195,90,.45); border-radius: 10px; padding: 8px 12px; line-height: 1.4; z-index: 2; max-height: calc(100vh - 410px); overflow-y: auto; }
+  #retenir .titre { font-weight: 600; color: #e8c35a; margin-bottom: 4px; }
+  #retenir .rnote { color: #b9bcc4; padding: 3px 0 3px 10px; border-left: 2px solid #2c3039; margin: 3px 0; }
+  #retenir .rnote.neuve { color: #f3f1ea; border-left-color: #e8c35a; }
+  #retenir .rnote b { color: #f3f1ea; }
+
+  /* ── Téléphone en portrait ────────────────────────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    header { padding: 10px 12px; font-size: 13px; }
+    header span:last-child { display: none; }
+    .aide { display: none; }
+    #bas { gap: 7px; }
+    #legende { padding: 9px 12px; font-size: 15px; line-height: 1.4; }
+    .nav { gap: 6px; }
+    .nav button { padding: 8px 11px; }
+    .nav .long { display: none; }                  /* « Précédent », « Suivant », « Rejouer » : flèches seules */
+    #points { gap: 6px; }
+    .nav .point { width: 10px; height: 10px; }
+    body.longue #points { display: none !important; }
+    .reglages { gap: 6px 10px; padding: 6px 10px; font-size: 13px; }
+    .reglages input[type=range] { width: 90px; }
+    .reglages button { padding: 6px 10px; }
+    #verif { font-size: 13px; }
+    #echelle { top: 60px; right: 6px; font-size: 11px; padding: 4px 6px; }
+    #echelle li span { display: none; }
+    .note { font-size: 11px; padding: 1px 5px; }
+    #credits { bottom: auto; top: 34px; left: 12px; }
+  }
+  @media (max-width: 360px) {
+    .nav button { padding: 7px 9px; }
+    #legende { font-size: 14px; }
+  }
+
+  /* ── Téléphone en paysage (peu de hauteur) : tout le bas se tasse ─────────────────────────── */
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { padding: 6px 14px; font-size: 12.5px; }
+    .aide { display: none; }
+    #bas { gap: 5px; bottom: max(6px, env(safe-area-inset-bottom)); width: min(760px, calc(100vw - 16px)); }
+    #legende { padding: 6px 14px; font-size: 14px; line-height: 1.35; }
+    .nav { gap: 8px; font-size: 13px; }
+    .nav button { padding: 5px 11px; }
+    .nav .point { width: 10px; height: 10px; }
+    .reglages { padding: 4px 10px; gap: 4px 12px; font-size: 13px; }
+    .reglages button { padding: 4px 10px; }
+    #verif { font-size: 13px; }
+    #echelle { top: 34px; font-size: 11px; padding: 4px 6px; }
+    #credits { bottom: auto; top: 26px; left: 12px; }
+    body:has(#echelle) #bas { width: min(760px, calc(100vw - 330px)); }   /* l'échelle occupe le bord droit */
+  }
+</style>
+</head>
+<body>
+<div id="vue"></div>
+<header><span><b>R5.01</b> · Moment d'inertie et énergie de rotation</span><span>IUT d'Angoulême · GMP</span></header>
+<div class="aide">Faites tourner le modèle avec la souris ou un doigt · molette ou pincement pour zoomer</div>
+<div id="bas">
+  <div id="legende"></div>
+  <div id="jouer" class="reglages" style="display:none">
+    <label>α <input id="iA" type="range" min="5" max="40" step="1" value="20"><span id="vA">20°</span></label>
+    <label>k = J/(mR²) <input id="iK" type="range" min="0" max="1" step="0.05" value="0.8"><span id="vK">0,80</span></label>
+    <button id="lacher">▶ Lâcher</button>
+  </div>
+  <div id="equation"></div>
+  <div id="retenir"></div>
+  <style>
+    .reglages button#lacher { border-color: #e8c35a; color: #e8c35a; }
+    .reglages span { min-width: 40px; font-variant-numeric: tabular-nums; }
+  </style>
+
+  <style>
+    /* Superpositions sur petits écrans. Placées APRÈS les contrôles propres de l'application, comme
+       avant le regroupement : elles l'emportent sur les réglages de base que l'application précise. */
+    @media (max-aspect-ratio: 1/1) {
+        #equation { top: 64px; padding: 4px 10px; max-width: 94vw; white-space: normal; } #equation .eq { font-size: 15px; } #equation .eq.gris { font-size: 13px; } #equation .sous { font-size: 11.5px; }
+        #retenir { top: 30px; right: 8px; width: auto; max-width: 70vw; font-size: 12.5px; padding: 4px 9px; cursor: pointer; max-height: 60vh; }
+        #retenir .rnote { display: none; } #retenir.ouvert .rnote { display: block; } #retenir .titre { margin: 0; } #retenir .titre::after { content: ' ▾'; }
+        body:has(#retenir) .reglages input[type=range] { width: 70px; }
+    }
+    body.compact .aide { display: none; }
+    body.compact #retenir { top: 34px !important; right: 8px; left: auto !important; width: auto; max-width: min(420px, 60vw); max-height: 70vh !important; font-size: 13px; padding: 4px 10px; cursor: pointer; z-index: 3; }
+    body.compact #retenir .rnote { display: none; } body.compact #retenir.ouvert .rnote { display: block; } body.compact #retenir .titre { margin: 0; } body.compact #retenir .titre::after { content: ' ▾'; } body.compact #retenir.ouvert .titre::after { content: ' ▴'; } body.compact #retenir.ouvert { background: rgba(11,12,16,.97); box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+    body:has(#retenir) header span:last-child { display: none; }    /* « À retenir » occupe le coin haut droit */
+    body:has(#equation:not(:empty)) .aide { display: none; }       /* l'équation prend la place de l'aide */
+    @media (max-aspect-ratio: 1/1) { #credits { bottom: auto; top: 34px; left: 12px; } }   /* tablette en portrait : crédits en haut */
+    @media (max-aspect-ratio: 1/1) and (min-width: 641px) { #credits { top: 62px; } }   /* sous la ligne d'aide, visible sur tablette */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #equation { top: 30px; padding: 3px 12px; max-width: calc(100vw - 330px); white-space: normal; }   /* laisse la place de « À retenir » */ #equation .eq { font-size: 17px; margin: 1px 0; } #equation .eq.gris { font-size: 14px; } #equation .sous { font-size: 12px; }
+    }
+  </style>
+  <div class="nav">
+    <button id="prec" aria-label="Étape précédente">◀<span class="long"> Précédent</span></button>
+    <span id="points"></span>
+    <button id="suiv" aria-label="Étape suivante"><span class="long">Suivant </span>▶</button>
+    <button id="rejouer" aria-label="Recommencer">↺<span class="long"> Rejouer</span></button>
+  </div>
+</div>
+<script>
+// Toucher dans l'application : on le signale à la page qui la contient (menu Visualiser), qui le
+// transmet au tableau de bord. Le toucher « active » aussi les pages parentes : le tableau peut alors
+// remettre le plein écran que le bouton retour d'Android a fait quitter.
+if (window.parent !== window) addEventListener('pointerup', () => { try { parent.postMessage({ r103: 'toucher' }, '*'); } catch (e) {} }, true);
+</script>
+<script>(()=>{var f=(e,t=0)=>{let o=Math.abs(e)<.5*10**-t?0:e;return(t?o.toFixed(t):String(Math.round(o))).replace(".",",").replace(/^-/,"\u2212")},Se=e=>e<=0?0:e>=1?1:e*e*(3-2*e),re=(e,t,o)=>Se((e-t)/(o-t)),X="#e8c35a",v="#f3f1ea",B="#8a8f99",ce="#4d9bff",ue="#5fd38d";var Y="#b18cff",he="#ffa45e",u=e=>document.getElementById(e),r={ctx:null,W:0,H:0,DPR:1},j=u("vue"),q=document.createElement("canvas");j.appendChild(q);r.ctx=q.getContext("2d");function Z(){r.DPR=Math.min(2,devicePixelRatio||1),r.W=j.clientWidth,r.H=j.clientHeight,q.width=r.W*r.DPR,q.height=r.H*r.DPR,q.style.width=r.W+"px",q.style.height=r.H+"px"}addEventListener("resize",Z);"ResizeObserver"in window&&new ResizeObserver(Z).observe(j);Z();var h={etape:0,t0:performance.now()};function fe(){return(performance.now()-h.t0)/1e3}var M=null,I=-1,$=u("legende");function me(){if(!M)return;let e=fe(),t=0;if(M.forEach(([a],n)=>{a<=e&&(t=n)}),t===I)return;I=t;let o=M.length>1?`<div class="fil">${M.map((a,n)=>n===t?"<b>\u25CF</b>":"\u25CF").join(" ")}${t<M.length-1?" &nbsp;\xB7 touchez le texte pour passer \xE0 la suite":""}</div>`:"";$.innerHTML=M[t][1]+o,$.classList.remove("neuf"),$.offsetWidth,$.classList.add("neuf")}$.addEventListener("click",()=>{M&&I<M.length-1&&(h.t0=performance.now()-M[I+1][0]*1e3-50)});var J=u("equation"),D=u("retenir");document.body.append(J,D);function de(e,t,o=()=>{}){let a=u("legende"),n=u("points");n.innerHTML=e.map((i,c)=>`<button class="point" aria-label="\xC9tape ${c+1}"></button>`).join("");let l=[...n.children];function s(i){h.etape=Math.max(0,Math.min(e.length-1,i)),M=e[h.etape].seq||null,I=-1,M||(a.innerHTML=e[h.etape].txt),l.forEach((c,b)=>c.classList.toggle("actif",b===h.etape)),u("prec").disabled=h.etape===0,u("suiv").disabled=h.etape===e.length-1,h.t0=performance.now(),D.innerHTML='<div class="titre">\u{1F4CC} \xC0 retenir</div>'+t.slice(0,h.etape+1).map((c,b)=>c.map(g=>`<div class="rnote${b===h.etape?" neuve":""}">${g}</div>`).join("")).join(""),u("jouer").style.display=h.etape===e.length-1?"flex":"none",o(h.etape),me()}return u("prec").onclick=()=>s(h.etape-1),u("suiv").onclick=()=>s(h.etape+1),u("rejouer").onclick=()=>s(0),l.forEach((i,c)=>i.onclick=()=>s(c)),D.addEventListener("click",()=>D.classList.toggle("ouvert")),document.querySelector(".aide").textContent="Suivez les \xE9tapes avec les boutons du bas",window.__aller=s,s}function W(e){J.innerHTML!==e&&(J.innerHTML=e)}function pe(){let{W:e,H:t}=r,o=e<t,a=!o&&(e<1100||t<700);document.body.classList.toggle("compact",a);let n=(J.innerHTML?J.getBoundingClientRect().bottom:40)+12,l=u("bas").getBoundingClientRect().top-10,s=o||a?e-8:e-370;return{x:8,y:n,w:s-8,h:Math.max(80,l-n),portrait:o,compact:a}}var be='"Segoe UI", system-ui, sans-serif';function k(e,t,o,a=v,n=14,l="center",s=600,i=be){let c=r.ctx;c.fillStyle=a,c.font=`${s} ${n}px ${i}`,c.textAlign=l,c.textBaseline="middle",c.fillText(e,t,o)}function y(e,t,o,a,n,l=1,s=null){let i=r.ctx;i.strokeStyle=n,i.lineWidth=l,i.setLineDash(s||[]),i.beginPath(),i.moveTo(e,t),i.lineTo(o,a),i.stroke(),i.setLineDash([])}function G(e,t,o,a,n=12,l="center"){let s=r.ctx;s.font=`700 ${n}px ${be}`;let i=s.measureText(e).width+14,c=Math.max(4,Math.min(r.W-i-4,l==="left"?t:l==="right"?t-i:t-i/2));s.fillStyle="rgba(11,12,16,.9)",s.strokeStyle=a,s.lineWidth=1.2,s.beginPath(),s.roundRect(c,o-11,i,22,7),s.fill(),s.stroke(),k(e,c+i/2,o,a,n,"center",700)}function z(e,t,o,a=6){let n=r.ctx;n.beginPath(),n.arc(e,t,Math.max(0,a),0,Math.PI*2),n.fillStyle=o,n.fill(),n.strokeStyle="#0b0c10",n.lineWidth=2,n.stroke()}function xe(e,t=10,o="rgba(15,17,22,.6)"){let a=r.ctx;a.fillStyle=o,a.beginPath(),a.roundRect(e.x,e.y,Math.max(0,e.w),Math.max(0,e.h),t),a.fill()}function Me(e){function t(){me();let{ctx:o,DPR:a,W:n,H:l}=r;n&&l&&(o.setTransform(a,0,0,a,0,0),o.clearRect(0,0,n,l),e(fe())),requestAnimationFrame(t)}requestAnimationFrame(t)}function ge(e,t,o,a=B){y(e,t,o,t,a,2);for(let n=e+4;n<o;n+=10)y(n,t+1,n-7,t+9,"rgba(138,143,153,.55)",1)}function ve(e,t,o,a,n,l,s=v){let i=r.ctx;i.save(),i.translate(e,t),i.rotate(-n),i.fillStyle=l,i.strokeStyle=s,i.lineWidth=1.6,i.beginPath(),i.roundRect(-o/2,-a/2,o,a,4),i.fill(),i.stroke(),i.restore()}var ye=9.81,U=2,ke=.5,ee=e=>e*Math.PI/180,Ee=[["\xC9nergie cin\xE9tique de rotation : <b>Ec = \xBD J \u03C9\xB2</b>. J d\xE9pend de la <b>r\xE9partition</b> de la masse autour de l'axe.","M\xEAme masse, m\xEAme rayon : disque plein <b>J = \xBD mR\xB2</b>, anneau <b>J = mR\xB2</b> (mati\xE8re loin de l'axe)."],["L\xE2ch\xE9s ensemble, le disque arrive <b>avant</b> l'anneau : il a moins d'inertie \xE0 mettre en rotation."],["Bilan d'\xE9nergie : <b>mgh = \xBD m v\xB2 + \xBD J \u03C9\xB2</b> avec v = R \u03C9.","Disque : 1/3 de l'\xE9nergie part en rotation ; anneau : la moiti\xE9. Il en reste moins pour avancer.","Ni la masse ni le rayon n'interviennent : seule compte <b>k = J / (mR\xB2)</b>."],["Les volants de presse ont une jante \xE9paisse et un moyeu l\xE9ger : beaucoup d'inertie pour peu de mati\xE8re."]],F=[{txt:"Un disque plein et un anneau de <b>m\xEAme masse</b> et de <b>m\xEAme rayon</b> tournent \xE0 la m\xEAme vitesse. Lequel stocke le plus d'\xE9nergie ?"},{txt:"La course : on les l\xE2che ensemble en haut d'une pente de 2 m. Ils roulent sans glisser."},{txt:"Ajoutons un bloc qui <b>glisse sans frottement</b> : il ne tourne pas. Comparez le partage de l'\xE9nergie."},{txt:"<b>\xC0 vous de jouer</b> : r\xE9glez la pente et la r\xE9partition de la masse de votre roue, puis l\xE2chez."}];F[0].seq=[[0,`Les points dor\xE9s repr\xE9sentent la mati\xE8re. Dans le <b style="color:#4d9bff">disque</b>, elle est r\xE9partie partout ; dans l'<b style="color:#ffa45e">anneau</b>, elle est toute sur le bord.`],[4.5,"Plus la mati\xE8re est loin de l'axe, plus elle va vite pour un m\xEAme \u03C9 : <b>J = \u03A3 m r\xB2</b>. L'anneau a une inertie <b>double</b>."],[9,"Exemple du cours : un volant d'acier de 77 kg et de 0,25 m de rayon, \xE0 3000 tr/min, stocke \u2248 119 kJ en disque plein, deux fois plus en anneau."]];F[1].seq=[[0,"M\xEAme masse, m\xEAme rayon, m\xEAme pente : on les l\xE2che au m\xEAme instant."],[3,`Le <b style="color:#4d9bff">disque</b> prend de l'avance. L'<b style="color:#ffa45e">anneau</b> doit mettre en rotation une mati\xE8re plus \xE9loign\xE9e de l'axe.`]];F[2].seq=[[0,`Le <b style="color:#5fd38d">bloc</b> ne tourne pas : toute l'\xE9nergie potentielle devient de l'\xE9nergie de translation. Il arrive le premier.`],[4,`Barres de droite, \xE0 l'arriv\xE9e : part <b style="color:#e8c35a">translation</b> et part <b style="color:#b18cff">rotation</b>. Disque : 2/3 \u2013 1/3 ; anneau : 1/2 \u2013 1/2.`]];var Pe=de(F,Ee,e=>{R=null,e===3&&ie()}),d={a:20,k:.8},ne=u("iA"),oe=u("iK");function ie(){ne.value=d.a,oe.value=d.k,u("vA").textContent=f(d.a,0)+"\xB0",u("vK").textContent=f(d.k,2),R=null}ne.oninput=()=>{d.a=+ne.value,ie()};oe.oninput=()=>{d.k=+oe.value,ie()};u("lacher").onclick=()=>{R=null};var Re={nom:"bloc sans frottement",k:0,c:ue,type:"bloc"},N={nom:"disque plein  (k = \xBD)",k:.5,c:ce,type:"disque"},ae={nom:"anneau  (k = 1)",k:1,c:he,type:"anneau"},R=null;function Te(e,t,o,a,n,l){let s=r.ctx;if(n==="bloc"){ve(e,t,o*2,o*1.4,a,"rgba(95,211,141,.35)",l);return}s.beginPath(),s.arc(e,t,o,0,2*Math.PI),n==="disque"&&(s.fillStyle="rgba(77,155,255,.35)",s.fill()),s.strokeStyle=l,s.lineWidth=n==="anneau"?Math.max(3,o*.28):2,s.stroke();for(let i=0;i<2;i++){let c=a+i*Math.PI;y(e,t,e+o*.8*Math.cos(c),t-o*.8*Math.sin(c),"rgba(243,241,234,.8)",1.6)}z(e,t,v,2.5)}function te(e,t,o,a,n){R===null&&(R=a);let l=Math.max(0,(a-R-.8)*ke),s=o.length,i=e.h/s,b=Math.min((e.w-40-30)/Math.cos(t),(i-40)/Math.sin(t)),g=b/U,p=Math.max(9,Math.min(22,i*.15)),x=o.map(m=>Math.sqrt(2*U*(1+m.k)/(ye*Math.sin(t)))),H=Math.min(...x);return o.forEach((m,V)=>{let w=e.y+V*i+26,S=e.x+20,O={x:Math.cos(t),y:Math.sin(t)},se={x:Math.sin(t),y:-Math.cos(t)},L=S+b*O.x,E=w+b*O.y;y(S,w,L,E,B,2),ge(S-6,E+1,L+26),y(L,E-30,L,E,"rgba(232,195,90,.6)",1.5,[4,3]),k(m.nom+(V===0?`   \xB7 ralenti \xD7 ${f(ke,1)}`:""),S,w-16,m.c,12.5,"left",700);let A=x[V],le=Math.min(l,A),Le=.5*ye*Math.sin(t)/(1+m.k)*le*le,_=p+Math.min(U,Le)*(b-2*p)/U,qe=S+_*O.x+p*se.x,we=w+_*O.y+p*se.y;if(Te(qe,we,p,m.type==="bloc"?-t:-_/p,m.type,m.c),l>=A&&(G(`t = ${f(A,2)} s${Math.abs(A-H)<1e-9?"  \u{1F3C1}":""}`,L+6,E-2*p-14,m.c,12,"left"),n)){let P=Math.min(150,e.w*.32),K=Math.min(e.x+e.w-P-8,L+90),Q=w-6,T=1/(1+m.k),C=r.ctx;C.fillStyle="rgba(232,195,90,.75)",C.fillRect(K,Q,P*T,14),C.fillStyle="rgba(177,140,255,.75)",C.fillRect(K+P*T,Q,P*(1-T),14),k(`translation ${f(100*T,0)} %`+(m.k>0?` \xB7 rotation ${f(100*(1-T),0)} %`:""),K+P,Q+26,v,11,"right",600)}}),l>Math.max(...x)+2.5&&(R=null),x}function $e(e,t){let a=Math.max(40,Math.min(110,e.w/6,e.h*.3)),n=e.y+e.h*.42,l=t*1.2;[[N,"disque plein","J = \xBD m R\xB2"],[ae,"anneau","J = m R\xB2"]].forEach(([s,i,c],b)=>{let g=e.x+e.w*(b===0?.3:.7),p=r.ctx;p.beginPath(),p.arc(g,n,a,0,2*Math.PI),p.strokeStyle=s.c,p.lineWidth=2,p.stroke();for(let x=0;x<60;x++){let H=s.type==="disque"?a*Math.sqrt((x+.5)/60):a*.9,m=l+x*2.39996;z(g+H*Math.cos(m),n-H*Math.sin(m),X,2.6)}if(y(g,n,g+a*Math.cos(l),n-a*Math.sin(l),v,2),k(i,g,n+a+22,s.c,15,"center",700),k(c,g,n+a+44,v,15,"center",600,"Georgia, serif"),t>4.5){let x=re(t,4.5,5.5);r.ctx.globalAlpha=x,G(b===0?"Ec = \xBD J \u03C9\xB2 \u2248 119 kJ":"Ec = \xBD J \u03C9\xB2 \u2248 238 kJ",g,n-a-20,s.c,13),r.ctx.globalAlpha=1}})}Me(e=>{let t=h.etape,o=pe();xe(o);let a={x:o.x+6,y:o.y+6,w:o.w-12,h:o.h-12};if(t===0)$e(a,e),W('<div class="eq">Ec = \xBD J \u03C9\xB2 &nbsp;\xB7&nbsp; J = \u03A3 m r\xB2</div><div class="sous">volant m = 77 kg, R = 0,25 m, 3000 tr/min : disque J \u2248 2,41 kg\xB7m\xB2, anneau J \u2248 4,82 kg\xB7m\xB2</div>');else if(t===1){let n=te(a,ee(20),[N,ae],e,!1);W(`<div class="eq">a = g sin \u03B1 / (1 + k) &nbsp;\xB7&nbsp; k = J / (m R\xB2)</div><div class="sous">\u03B1 = 20\xB0, L = 2 m : disque t = ${f(n[0],2)} s \xB7 anneau t = ${f(n[1],2)} s</div>`)}else if(t===2){let n=te(a,ee(20),[Re,N,ae],e,!0);W(`<div class="eq">m g h = \xBD m v\xB2 + \xBD J \u03C9\xB2 = \xBD m v\xB2 (1 + k)</div><div class="sous">bloc ${f(n[0],2)} s \xB7 disque ${f(n[1],2)} s \xB7 anneau ${f(n[2],2)} s : plus la rotation absorbe d'\xE9nergie, plus on arrive tard</div>`)}else{let n={nom:`votre roue  (k = ${f(d.k,2)})`,k:d.k,c:Y,type:d.k<.01?"bloc":d.k>.75?"anneau":"disque"},l=te(a,ee(d.a),[Re,N,n],e,!0);W(`<div class="eq">t = \u221A( 2 L (1 + k) / (g sin \u03B1) ) &nbsp;\u27F9&nbsp; votre roue : <span style="color:${Y}">${f(l[2],2)} s</span></div><div class="sous">\u03B1 = ${f(d.a,0)}\xB0 \xB7 part de l'\xE9nergie en rotation : k / (1 + k) = ${f(100*d.k/(1+d.k),0)} % \xB7 ni m ni R n'interviennent</div>`)}});Pe(0);})();
+</script>
+</body>
+</html>
