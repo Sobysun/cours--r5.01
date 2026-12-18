@@ -265,7 +265,7 @@ const $ = id => document.getElementById(id);
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 const U = 'https://updago.univ-poitiers.fr';
 const COURS = {
-  test: { dossier: 471936, regles: null, points: null, jeu: null, bilan: null,
+  test: { dossier: 471936, regles: 156186, points: null, jeu: null, bilan: null,
           defis:       { 1: null, 2: null, 3: null, 4: null },
           checkpoints: { 1: null, 2: null, 3: null, 4: null } },
 };
@@ -589,7 +589,7 @@ document.addEventListener('fullscreenchange', retourParSortiePE); document.addEv
 // 5. VERSION : si une version plus récente est publiée, la page se recharge d'elle-même.
 // La page reste invisible le temps de la vérification : une ancienne version en cache ne s'affiche jamais.
 // ═══════════════════════════════════════════════════════════════════════════════════════════════
-const TB = '3';
+const TB = '4';
 let VERS = {};
 const montrer = () => { document.documentElement.style.visibility = ''; };
 setTimeout(montrer, 2500);                           // sécurité : jamais de page blanche si le réseau est lent
