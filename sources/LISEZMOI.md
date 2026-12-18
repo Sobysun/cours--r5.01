@@ -15,7 +15,7 @@ ses pages sont **générées** à partir de ce dossier `sources/` : on modifie l
 ## Relier le tableau à UPdago (section 1 de `tableau.html`)
 
 Dans `COURS.test`, remplacer les `null` par les numéros UPdago :
-- `dossier` : numéro de contexte du dossier « R5.01 — Documents du cours » (celui qui apparaît dans les liens
+- `dossier` : numéro de contexte du dossier « R5.01 — Documents du cours » (cours TEST n° 6263 : 471936) (celui qui apparaît dans les liens
   `pluginfile.php/<numéro>/mod_folder/...`). Tant qu'il vaut `null`, les tuiles Cours, TD, Cahier et Synthèse restent grisées.
 - `regles`, `points`, `bilan`, `jeu` : boutons de l'en-tête (masqués tant qu'ils valent `null`).
 - `checkpoints` et `defis` : numéro du test de chaque partie (1 à 4).
